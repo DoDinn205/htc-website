@@ -1,0 +1,519 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Locale {
+  vi
+  en
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  LOCKED
+}
+
+enum InquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+  ARCHIVED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+  OTHER
+}
+
+// ==========================================
+// 01. AUTHENTICATION & AUTHORIZATION
+// ==========================================
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("roles")
+}
+
+model User {
+  id           String         @id @default(uuid()) @db.Uuid
+  roleId       String         @db.Uuid
+  role         Role           @relation(fields: [roleId], references: [id])
+  fullName     String
+  email        String         @unique
+  passwordHash String
+  status       UserStatus     @default(ACTIVE)
+  lastLoginAt  DateTime?
+  sessions     AdminSession[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  deletedAt    DateTime?
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model AdminSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @db.Uuid
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ==========================================
+// 02. CMS & PAGE BUILDER
+// ==========================================
+
+model Page {
+  id           String            @id @default(uuid()) @db.Uuid
+  slug         String            @unique
+  status       PublishStatus     @default(DRAFT)
+  isHomePage   Boolean           @default(false)
+  sections     PageSection[]
+  translations PageTranslation[]
+  revisions    PageRevision[]
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  deletedAt    DateTime?
+
+  @@map("pages")
+}
+
+model PageTranslation {
+  id              String   @id @default(uuid()) @db.Uuid
+  pageId          String   @db.Uuid
+  page            Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  locale          Locale
+  title           String
+  metaTitle       String?
+  metaDescription String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([pageId, locale])
+  @@map("page_translations")
+}
+
+model SectionTemplate {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String        @unique
+  description String?
+  schema      Json
+  previewUrl  String?
+  isActive    Boolean       @default(true)
+  sections    PageSection[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@map("section_templates")
+}
+
+model PageSection {
+  id           String                   @id @default(uuid()) @db.Uuid
+  pageId       String                   @db.Uuid
+  page         Page                     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  templateId   String?                  @db.Uuid
+  template     SectionTemplate?         @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  type         String
+  sortOrder    Int                      @default(0)
+  isVisible    Boolean                  @default(true)
+  settings     Json?
+  translations PageSectionTranslation[]
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+
+  @@index([pageId, sortOrder])
+  @@map("page_sections")
+}
+
+model PageSectionTranslation {
+  id        String      @id @default(uuid()) @db.Uuid
+  sectionId String      @db.Uuid
+  section   PageSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  locale    Locale
+  content   Json
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([sectionId, locale])
+  @@map("page_section_translations")
+}
+
+model PageRevision {
+  id          String   @id @default(uuid()) @db.Uuid
+  pageId      String   @db.Uuid
+  page        Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  version     Int
+  snapshot    Json
+  note        String?
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@unique([pageId, version])
+  @@index([pageId, createdAt])
+  @@map("page_revisions")
+}
+
+// ==========================================
+// 03. PROJECTS
+// ==========================================
+
+model Project {
+  id           String               @id @default(uuid()) @db.Uuid
+  slug         String               @unique
+  status       PublishStatus        @default(DRAFT)
+  isFeatured   Boolean              @default(false)
+  sortOrder    Int                  @default(0)
+  coverImageId String?              @db.Uuid
+  coverImage   Media?               @relation("ProjectCover", fields: [coverImageId], references: [id], onDelete: SetNull)
+  translations ProjectTranslation[]
+  milestones   ProjectMilestone[]
+  images       ProjectImage[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  deletedAt    DateTime?
+
+  @@index([status, sortOrder])
+  @@map("projects")
+}
+
+model ProjectTranslation {
+  id              String   @id @default(uuid()) @db.Uuid
+  projectId       String   @db.Uuid
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  locale          Locale
+  name            String
+  description     String?  @db.Text
+  location        String?
+  client          String?
+  category        String?
+  metaTitle       String?
+  metaDescription String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([projectId, locale])
+  @@map("project_translations")
+}
+
+model ProjectMilestone {
+  id          String    @id @default(uuid()) @db.Uuid
+  projectId   String    @db.Uuid
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  description String?   @db.Text
+  eventDate   DateTime?
+  sortOrder   Int       @default(0)
+
+  @@index([projectId, sortOrder])
+  @@map("project_milestones")
+}
+
+model ProjectImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @db.Uuid
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  mediaId   String   @db.Uuid
+  media     Media    @relation(fields: [mediaId], references: [id])
+  caption   String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([projectId, sortOrder])
+  @@map("project_images")
+}
+
+// ==========================================
+// 04. SERVICES
+// ==========================================
+
+model Service {
+  id           String               @id @default(uuid()) @db.Uuid
+  slug         String               @unique
+  status       PublishStatus        @default(DRAFT)
+  sortOrder    Int                  @default(0)
+  translations ServiceTranslation[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  deletedAt    DateTime?
+
+  @@index([status, sortOrder])
+  @@map("services")
+}
+
+model ServiceTranslation {
+  id          String   @id @default(uuid()) @db.Uuid
+  serviceId   String   @db.Uuid
+  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  locale      Locale
+  name        String
+  summary     String?  @db.Text
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([serviceId, locale])
+  @@map("service_translations")
+}
+
+// ==========================================
+// 05. NEWS
+// ==========================================
+
+model Category {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  news      News[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("categories")
+}
+
+model Tag {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @unique
+  newsTags  NewsTag[]
+  createdAt DateTime  @default(now())
+
+  @@map("tags")
+}
+
+model News {
+  id           String            @id @default(uuid()) @db.Uuid
+  slug         String            @unique
+  status       PublishStatus     @default(DRAFT)
+  categoryId   String?           @db.Uuid
+  category     Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  coverImageId String?           @db.Uuid
+  coverImage   Media?            @relation("NewsCover", fields: [coverImageId], references: [id], onDelete: SetNull)
+  publishedAt  DateTime?
+  translations NewsTranslation[]
+  newsTags     NewsTag[]
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  deletedAt    DateTime?
+
+  @@index([status, publishedAt])
+  @@map("news")
+}
+
+model NewsTranslation {
+  id              String   @id @default(uuid()) @db.Uuid
+  newsId          String   @db.Uuid
+  news            News     @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  locale          Locale
+  title           String
+  excerpt         String?  @db.Text
+  content         String   @db.Text
+  metaTitle       String?
+  metaDescription String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([newsId, locale])
+  @@map("news_translations")
+}
+
+model NewsTag {
+  newsId String @db.Uuid
+  tagId  String @db.Uuid
+  news   News   @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([newsId, tagId])
+  @@map("news_tags")
+}
+
+// ==========================================
+// 06. CAREERS & CONTACT
+// ==========================================
+
+model JobPost {
+  id           String               @id @default(uuid()) @db.Uuid
+  slug         String               @unique
+  status       PublishStatus        @default(DRAFT)
+  expiresAt    DateTime?
+  translations JobPostTranslation[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  deletedAt    DateTime?
+
+  @@index([status, expiresAt])
+  @@map("job_posts")
+}
+
+model JobPostTranslation {
+  id             String   @id @default(uuid()) @db.Uuid
+  jobPostId      String   @db.Uuid
+  jobPost        JobPost  @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  locale         Locale
+  title          String
+  department     String?
+  location       String?
+  employmentType String?
+  description    String   @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([jobPostId, locale])
+  @@map("job_post_translations")
+}
+
+model ContactInquiry {
+  id        String        @id @default(uuid()) @db.Uuid
+  fullName  String
+  email     String
+  phone     String?
+  subject   String?
+  message   String        @db.Text
+  locale    Locale        @default(vi)
+  status    InquiryStatus @default(NEW)
+  adminNote String?       @db.Text
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@map("contact_inquiries")
+}
+
+// ==========================================
+// 07. MEDIA LIBRARY
+// ==========================================
+
+model Media {
+  id            String         @id @default(uuid()) @db.Uuid
+  type          MediaType      @default(IMAGE)
+  provider      String         @default("cloudinary")
+  publicId      String         @unique
+  url           String
+  secureUrl     String
+  fileName      String?
+  mimeType      String?
+  format        String?
+  width         Int?
+  height        Int?
+  size          Int?
+  altText       String?
+  folder        String?
+  metadata      Json?
+  projectCovers Project[]      @relation("ProjectCover")
+  projectImages ProjectImage[]
+  newsCovers    News[]         @relation("NewsCover")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+
+  @@index([type, createdAt])
+  @@map("media")
+}
+
+// ==========================================
+// 08. WEBSITE CONFIGURATION
+// ==========================================
+
+model Menu {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String
+  location  String     @unique
+  items     MenuItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@map("menus")
+}
+
+model MenuItem {
+  id        String     @id @default(uuid()) @db.Uuid
+  menuId    String     @db.Uuid
+  menu      Menu       @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  parentId  String?    @db.Uuid
+  parent    MenuItem?  @relation("MenuTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  MenuItem[] @relation("MenuTree")
+  label     String
+  url       String?
+  locale    Locale     @default(vi)
+  sortOrder Int        @default(0)
+  isVisible Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([menuId, sortOrder])
+  @@map("menu_items")
+}
+
+model SiteSetting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  value     Json
+  group     String?
+  updatedAt DateTime @updatedAt
+
+  @@map("site_settings")
+}
+
+// ==========================================
+// GENERIC CONTENT REVISIONS
+// ==========================================
+
+model ContentRevision {
+  id          String   @id @default(uuid()) @db.Uuid
+  entityType  String
+  entityId    String   @db.Uuid
+  version     Int
+  snapshot    Json
+  note        String?
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@unique([entityType, entityId, version])
+  @@index([entityType, entityId, createdAt])
+  @@map("content_revisions")
+}

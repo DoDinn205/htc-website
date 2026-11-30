@@ -1,0 +1,11 @@
+{
+  "name": "htc-website-revamp",
+  "private": true,
+  "packageManager": "pnpm@10.8.1",
+  "scripts": {
+    "dev:web": "pnpm --filter @htc/web dev",
+    "dev:api": "pnpm --filter @htc/api start:dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint"
+  }
+}
