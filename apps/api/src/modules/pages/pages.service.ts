@@ -1,5 +1,5 @@
-
 import {
+    BadRequestException,
     ConflictException,
     Injectable,
     NotFoundException,
@@ -7,8 +7,24 @@ import {
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreatePageDto } from './dto/create-page.dto';
+import { PublishPageDto } from './dto/publish-page.dto';
 import { QueryPageDto } from './dto/query-page.dto';
 import { UpdatePageDto } from './dto/update-page.dto';
+import {
+    PageSnapshot,
+    createRevision,
+    lockPage,
+} from './page-revision.helper';
+
+const PAGE_STATE_SELECT = {
+    id: true,
+    slug: true,
+    status: true,
+    isHomePage: true,
+    publishedVersion: true,
+    publishedAt: true,
+    hasDraftChanges: true,
+} satisfies Prisma.PageSelect;
 
 @Injectable()
 export class PagesService {
@@ -72,7 +88,7 @@ export class PagesService {
         };
     }
 
-    // Lấy chi tiết trang
+    // Lấy chi tiết trang (bản nháp đang chỉnh sửa)
     async findOne(id: string) {
         const page = await this.prisma.page.findFirst({
             where: {
@@ -91,6 +107,13 @@ export class PagesService {
                 revisions: {
                     orderBy: { version: 'desc' },
                     take: 10,
+                    select: {
+                        id: true,
+                        version: true,
+                        note: true,
+                        createdById: true,
+                        createdAt: true,
+                    },
                 },
             },
         });
@@ -102,7 +125,7 @@ export class PagesService {
         return page;
     }
 
-    // Tạo trang mới
+    // Tạo trang mới (luôn ở trạng thái DRAFT, chưa có revision)
     async create(dto: CreatePageDto, userId: string, ipAddress?: string) {
         // Không cho phép trùng ngôn ngữ trong cùng một yêu cầu
         const locales = dto.translations.map((item) => item.locale);
@@ -153,24 +176,6 @@ export class PagesService {
                     },
                 });
 
-                // Lưu phiên bản đầu tiên
-                await tx.pageRevision.create({
-                    data: {
-                        pageId: createdPage.id,
-                        version: 1,
-                        note: 'Khởi tạo trang',
-                        createdById: userId,
-                        snapshot: {
-                            slug: createdPage.slug,
-                            status: createdPage.status,
-                            isHomePage: createdPage.isHomePage,
-                            translations: createdPage.translations,
-                            sections: [],
-                        } as Prisma.InputJsonValue,
-                    },
-                });
-
-                // Ghi nhật ký thao tác
                 await tx.auditLog.create({
                     data: {
                         userId,
@@ -203,7 +208,9 @@ export class PagesService {
         }
     }
 
-    // Cập nhật trang
+    // Cập nhật trang.
+    // - Tiêu đề/meta (translations) thuộc nội dung nháp: chỉ lên website khi xuất bản.
+    // - slug và isHomePage có hiệu lực ngay.
     async update(
         id: string,
         dto: UpdatePageDto,
@@ -220,10 +227,7 @@ export class PagesService {
 
         try {
             return await this.prisma.$transaction(async (tx) => {
-                // Khóa transaction để tránh trùng số phiên bản revision
-                await tx.$executeRaw`
-          SELECT pg_advisory_xact_lock(731942002)
-        `;
+                await lockPage(tx, id);
 
                 const existingPage = await tx.page.findFirst({
                     where: {
@@ -232,12 +236,6 @@ export class PagesService {
                     },
                     include: {
                         translations: true,
-                        sections: {
-                            orderBy: { sortOrder: 'asc' },
-                            include: {
-                                translations: true,
-                            },
-                        },
                     },
                 });
 
@@ -258,7 +256,6 @@ export class PagesService {
                     });
                 }
 
-                // Cập nhật thông tin trang
                 await tx.page.update({
                     where: { id },
                     data: {
@@ -266,6 +263,7 @@ export class PagesService {
                         ...(dto.isHomePage !== undefined
                             ? { isHomePage: dto.isHomePage }
                             : {}),
+                        ...(dto.translations ? { hasDraftChanges: true } : {}),
                     },
                 });
 
@@ -295,41 +293,10 @@ export class PagesService {
                     }
                 }
 
-                // Lấy dữ liệu mới nhất để tạo snapshot
                 const updatedPage = await tx.page.findUniqueOrThrow({
                     where: { id },
                     include: {
                         translations: true,
-                        sections: {
-                            orderBy: { sortOrder: 'asc' },
-                            include: {
-                                translations: true,
-                            },
-                        },
-                    },
-                });
-
-                const latestRevision = await tx.pageRevision.findFirst({
-                    where: { pageId: id },
-                    orderBy: { version: 'desc' },
-                    select: { version: true },
-                });
-
-                const nextVersion = (latestRevision?.version ?? 0) + 1;
-
-                await tx.pageRevision.create({
-                    data: {
-                        pageId: id,
-                        version: nextVersion,
-                        note: 'Cập nhật trang',
-                        createdById: userId,
-                        snapshot: {
-                            slug: updatedPage.slug,
-                            status: updatedPage.status,
-                            isHomePage: updatedPage.isHomePage,
-                            translations: updatedPage.translations,
-                            sections: updatedPage.sections,
-                        } as Prisma.InputJsonValue,
                     },
                 });
 
@@ -351,7 +318,6 @@ export class PagesService {
                                 isHomePage: updatedPage.isHomePage,
                                 translations: updatedPage.translations,
                             },
-                            revision: nextVersion,
                         },
                     },
                 });
@@ -377,6 +343,8 @@ export class PagesService {
         ipAddress?: string,
     ) {
         return this.prisma.$transaction(async (tx) => {
+            await lockPage(tx, id);
+
             const existingPage = await tx.page.findFirst({
                 where: {
                     id,
@@ -397,6 +365,8 @@ export class PagesService {
                     status: 'ARCHIVED',
                     deletedAt: new Date(),
                     isHomePage: false,
+                    publishedVersion: null,
+                    publishedAt: null,
                 },
                 include: {
                     translations: true,
@@ -429,4 +399,318 @@ export class PagesService {
         });
     }
 
+    // ==========================================
+    // XUẤT BẢN / LỊCH SỬ PHIÊN BẢN
+    // ==========================================
+
+    // Xuất bản: lưu snapshot bất biến và cho website công khai dùng snapshot đó
+    async publish(
+        id: string,
+        dto: PublishPageDto,
+        userId: string,
+        ipAddress?: string,
+    ) {
+        return this.prisma.$transaction(async (tx) => {
+            await lockPage(tx, id);
+
+            const page = await tx.page.findFirst({
+                where: { id, deletedAt: null },
+                include: { translations: true },
+            });
+
+            if (!page) {
+                throw new NotFoundException('Không tìm thấy trang');
+            }
+
+            if (!page.translations.some((item) => item.locale === 'vi')) {
+                throw new BadRequestException(
+                    'Cần có bản dịch tiếng Việt để xuất bản (tiếng Việt là ngôn ngữ mặc định)',
+                );
+            }
+
+            if (
+                page.status === 'PUBLISHED' &&
+                page.publishedVersion !== null &&
+                !page.hasDraftChanges
+            ) {
+                throw new ConflictException(
+                    'Không có thay đổi mới để xuất bản',
+                );
+            }
+
+            const { version } = await createRevision(
+                tx,
+                id,
+                userId,
+                dto.note?.trim() || 'Xuất bản',
+            );
+
+            const published = await tx.page.update({
+                where: { id },
+                data: {
+                    status: 'PUBLISHED',
+                    publishedVersion: version,
+                    publishedAt: new Date(),
+                    hasDraftChanges: false,
+                },
+                select: PAGE_STATE_SELECT,
+            });
+
+            await tx.auditLog.create({
+                data: {
+                    userId,
+                    action: 'PUBLISH',
+                    entityType: 'PAGE',
+                    entityId: id,
+                    ipAddress,
+                    details: {
+                        version,
+                        previousVersion: page.publishedVersion,
+                    },
+                },
+            });
+
+            return published;
+        });
+    }
+
+    // Gỡ xuất bản: trang quay về DRAFT, lịch sử phiên bản được giữ nguyên
+    async unpublish(id: string, userId: string, ipAddress?: string) {
+        return this.prisma.$transaction(async (tx) => {
+            await lockPage(tx, id);
+
+            const page = await tx.page.findFirst({
+                where: { id, deletedAt: null },
+                select: { id: true, status: true, publishedVersion: true },
+            });
+
+            if (!page) {
+                throw new NotFoundException('Không tìm thấy trang');
+            }
+
+            if (page.status !== 'PUBLISHED') {
+                throw new ConflictException('Trang hiện chưa được xuất bản');
+            }
+
+            const updated = await tx.page.update({
+                where: { id },
+                data: {
+                    status: 'DRAFT',
+                    publishedVersion: null,
+                    publishedAt: null,
+                },
+                select: PAGE_STATE_SELECT,
+            });
+
+            await tx.auditLog.create({
+                data: {
+                    userId,
+                    action: 'UNPUBLISH',
+                    entityType: 'PAGE',
+                    entityId: id,
+                    ipAddress,
+                    details: { unpublishedVersion: page.publishedVersion },
+                },
+            });
+
+            return updated;
+        });
+    }
+
+    // Danh sách phiên bản (không kèm snapshot)
+    async listRevisions(id: string) {
+        const page = await this.prisma.page.findFirst({
+            where: { id, deletedAt: null },
+            select: { id: true, publishedVersion: true },
+        });
+
+        if (!page) {
+            throw new NotFoundException('Không tìm thấy trang');
+        }
+
+        const items = await this.prisma.pageRevision.findMany({
+            where: { pageId: id },
+            orderBy: { version: 'desc' },
+            take: 100,
+            select: {
+                id: true,
+                version: true,
+                note: true,
+                createdById: true,
+                createdAt: true,
+            },
+        });
+
+        return {
+            publishedVersion: page.publishedVersion,
+            items: items.map((item) => ({
+                ...item,
+                isPublished: item.version === page.publishedVersion,
+            })),
+        };
+    }
+
+    // Xem nội dung (snapshot) của một phiên bản, dùng cho xem trước/so sánh
+    async getRevision(id: string, version: number) {
+        const revision = await this.prisma.pageRevision.findFirst({
+            where: { pageId: id, version, page: { deletedAt: null } },
+        });
+
+        if (!revision) {
+            throw new NotFoundException('Không tìm thấy phiên bản');
+        }
+
+        return revision;
+    }
+
+    // Khôi phục một phiên bản vào bản nháp. Cần xuất bản lại để lên website.
+    // Khôi phục nội dung (bản dịch trang + sections); slug và isHomePage giữ nguyên.
+    async restoreRevision(
+        id: string,
+        version: number,
+        userId: string,
+        ipAddress?: string,
+    ) {
+        return this.prisma.$transaction(async (tx) => {
+            await lockPage(tx, id);
+
+            const page = await tx.page.findFirst({
+                where: { id, deletedAt: null },
+                select: { id: true },
+            });
+
+            if (!page) {
+                throw new NotFoundException('Không tìm thấy trang');
+            }
+
+            const revision = await tx.pageRevision.findUnique({
+                where: { pageId_version: { pageId: id, version } },
+            });
+
+            if (!revision) {
+                throw new NotFoundException('Không tìm thấy phiên bản');
+            }
+
+            const snapshot = revision.snapshot as unknown as PageSnapshot;
+
+            if (
+                !snapshot ||
+                !Array.isArray(snapshot.translations) ||
+                !Array.isArray(snapshot.sections)
+            ) {
+                throw new BadRequestException(
+                    'Dữ liệu phiên bản không hợp lệ nên không thể khôi phục',
+                );
+            }
+
+            // Bản dịch trang: thay bằng đúng tập bản dịch trong snapshot
+            const snapshotLocales = snapshot.translations.map(
+                (item) => item.locale,
+            );
+
+            await tx.pageTranslation.deleteMany({
+                where: { pageId: id, locale: { notIn: snapshotLocales } },
+            });
+
+            for (const translation of snapshot.translations) {
+                await tx.pageTranslation.upsert({
+                    where: {
+                        pageId_locale: {
+                            pageId: id,
+                            locale: translation.locale,
+                        },
+                    },
+                    create: {
+                        pageId: id,
+                        locale: translation.locale,
+                        title: translation.title,
+                        metaTitle: translation.metaTitle,
+                        metaDescription: translation.metaDescription,
+                    },
+                    update: {
+                        title: translation.title,
+                        metaTitle: translation.metaTitle,
+                        metaDescription: translation.metaDescription,
+                    },
+                });
+            }
+
+            // Sections: xóa toàn bộ rồi tạo lại từ snapshot (section nhận ID mới)
+            await tx.pageSection.deleteMany({ where: { pageId: id } });
+
+            const templateIds = [
+                ...new Set(
+                    snapshot.sections
+                        .map((section) => section.templateId)
+                        .filter((value): value is string => !!value),
+                ),
+            ];
+
+            const existingTemplates = await tx.sectionTemplate.findMany({
+                where: { id: { in: templateIds } },
+                select: { id: true },
+            });
+
+            const existingTemplateIds = new Set(
+                existingTemplates.map((template) => template.id),
+            );
+
+            for (const section of snapshot.sections) {
+                await tx.pageSection.create({
+                    data: {
+                        pageId: id,
+                        templateId:
+                            section.templateId &&
+                                existingTemplateIds.has(section.templateId)
+                                ? section.templateId
+                                : null,
+                        type: section.type,
+                        sortOrder: section.sortOrder,
+                        isVisible: section.isVisible ?? true,
+                        settings:
+                            section.settings === null ||
+                                section.settings === undefined
+                                ? undefined
+                                : (section.settings as Prisma.InputJsonValue),
+                        translations: {
+                            create: (section.translations ?? []).map((item) => ({
+                                locale: item.locale,
+                                content: item.content as Prisma.InputJsonValue,
+                            })),
+                        },
+                    },
+                });
+            }
+
+            await tx.page.update({
+                where: { id },
+                data: { hasDraftChanges: true },
+            });
+
+            await tx.auditLog.create({
+                data: {
+                    userId,
+                    action: 'RESTORE',
+                    entityType: 'PAGE',
+                    entityId: id,
+                    ipAddress,
+                    details: {
+                        fromVersion: version,
+                        sections: snapshot.sections.length,
+                    },
+                },
+            });
+
+            return tx.page.findUniqueOrThrow({
+                where: { id },
+                include: {
+                    translations: true,
+                    sections: {
+                        orderBy: { sortOrder: 'asc' },
+                        include: { template: true, translations: true },
+                    },
+                },
+            });
+        });
+    }
 }

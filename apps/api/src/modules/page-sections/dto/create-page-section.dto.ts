@@ -29,9 +29,9 @@ export class CreatePageSectionDto {
     @IsUUID()
     pageId!: string;
 
-    @IsOptional()
+    // Bắt buộc: nội dung luôn được kiểm tra và làm sạch theo schema của template.
     @IsUUID()
-    templateId?: string;
+    templateId!: string;
 
     @IsString()
     @IsNotEmpty()

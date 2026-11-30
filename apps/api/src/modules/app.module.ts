@@ -7,6 +7,7 @@ import { UsersModule } from './users/users.module';
 import { PagesModule } from './pages/pages.module';
 import { SectionTemplatesModule } from './section-templates/section-templates.module';
 import { PageSectionsModule } from './page-sections/page-sections.module';
+import { PublicModule } from './public/public.module';
 
 @Controller('health')
 class HealthController {
@@ -27,11 +28,11 @@ class HealthController {
     }),
     PrismaModule,
     AuthModule,
-    AuthModule,
     UsersModule,
     PagesModule,
     SectionTemplatesModule,
     PageSectionsModule,
+    PublicModule,
   ],
   controllers: [HealthController],
 })

@@ -5,13 +5,16 @@ import {
     IsArray,
     IsBoolean,
     IsIn,
+    IsInt,
     IsNotEmpty,
     IsObject,
     IsOptional,
     IsString,
     IsUrl,
     Matches,
+    Max,
     MaxLength,
+    Min,
     ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -36,6 +39,7 @@ export class SectionFieldDto {
         'number',
         'boolean',
         'select',
+        'list',
     ])
     type!:
         | 'text'
@@ -45,7 +49,8 @@ export class SectionFieldDto {
         | 'url'
         | 'number'
         | 'boolean'
-        | 'select';
+        | 'select'
+        | 'list';
 
     @IsOptional()
     @IsBoolean()
@@ -56,6 +61,22 @@ export class SectionFieldDto {
     @ArrayMaxSize(50)
     @IsString({ each: true })
     options?: string[];
+
+    // Chỉ dùng cho type "list": các trường của mỗi mục lặp lại (tối đa một cấp).
+    @IsOptional()
+    @IsArray()
+    @ArrayMinSize(1)
+    @ArrayMaxSize(20)
+    @ValidateNested({ each: true })
+    @Type(() => SectionFieldDto)
+    itemFields?: SectionFieldDto[];
+
+    // Chỉ dùng cho type "list": số mục tối đa.
+    @IsOptional()
+    @IsInt()
+    @Min(1)
+    @Max(50)
+    maxItems?: number;
 }
 
 export class SectionTemplateSchemaDto {

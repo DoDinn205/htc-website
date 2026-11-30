@@ -115,6 +115,11 @@ model Page {
   slug         String            @unique
   status       PublishStatus     @default(DRAFT)
   isHomePage   Boolean           @default(false)
+  // Version of PageRevision currently served by the public API. Null when never published or unpublished.
+  publishedVersion Int?
+  publishedAt      DateTime?
+  // True when the working copy differs from the published snapshot.
+  hasDraftChanges  Boolean       @default(false)
   sections     PageSection[]
   translations PageTranslation[]
   revisions    PageRevision[]
