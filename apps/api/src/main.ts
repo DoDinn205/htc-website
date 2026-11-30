@@ -12,8 +12,13 @@ async function bootstrap() {
 
   app.setGlobalPrefix(process.env.API_PREFIX || 'api/v1');
 
+  const corsOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
   app.enableCors({
-    origin: ['http://localhost:3000'],
+    origin: corsOrigins,
     credentials: true,
   });
 
