@@ -12,9 +12,12 @@ import { QueryPageDto } from './dto/query-page.dto';
 import { UpdatePageDto } from './dto/update-page.dto';
 import {
     PageSnapshot,
+    SupportedLocale,
+    buildPageSnapshot,
     createRevision,
     lockPage,
 } from './page-revision.helper';
+import { renderPage } from '../public/render-page';
 
 const PAGE_STATE_SELECT = {
     id: true,
@@ -133,6 +136,51 @@ export class PagesService {
         }
 
         return page;
+    }
+
+    // Xem trước: dựng bản nháp hiện tại theo đúng quy tắc của API công khai.
+    // Chỉ dành cho quản trị viên, không đi vào cache công khai.
+    async preview(id: string, locale: SupportedLocale = 'vi') {
+        const result = await this.prisma.$transaction(async (tx) => {
+            const page = await tx.page.findFirst({
+                where: { id, deletedAt: null },
+                select: {
+                    id: true,
+                    isHomePage: true,
+                    publishedVersion: true,
+                    publishedAt: true,
+                    translations: { select: { locale: true, slug: true } },
+                },
+            });
+
+            if (!page) {
+                throw new NotFoundException('Không tìm thấy trang');
+            }
+
+            const snapshot = await buildPageSnapshot(tx, id);
+
+            return renderPage({
+                id: page.id,
+                isHomePage: page.isHomePage,
+                version: page.publishedVersion ?? 0,
+                publishedAt: page.publishedAt,
+                liveSlugs: page.translations as {
+                    locale: SupportedLocale;
+                    slug: string;
+                }[],
+                snapshot,
+                locale,
+                isPreview: true,
+            });
+        });
+
+        if (!result) {
+            throw new NotFoundException(
+                'Trang chưa có bản dịch tiếng Việt để xem trước',
+            );
+        }
+
+        return result;
     }
 
     // Tạo trang mới (luôn ở trạng thái DRAFT, chưa có revision)

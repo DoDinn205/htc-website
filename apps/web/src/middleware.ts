@@ -20,5 +20,5 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   // Bỏ qua tài nguyên tĩnh (có dấu chấm), _next và API
-  matcher: ['/((?!_next|api|.*\\..*).*)'],
+  matcher: ['/((?!_next|api|admin|backend|.*\\..*).*)'],
 };

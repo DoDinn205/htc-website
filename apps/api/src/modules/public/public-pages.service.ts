@@ -5,7 +5,7 @@ import {
     SupportedLocale,
 } from '../pages/page-revision.helper';
 
-const DEFAULT_LOCALE: SupportedLocale = 'vi';
+import { DEFAULT_LOCALE, renderPage } from './render-page';
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const PUBLISHED_PAGE = {
@@ -86,77 +86,20 @@ export class PublicPagesService {
             throw new NotFoundException('Không tìm thấy trang');
         }
 
-        const snapshot = revision.snapshot as unknown as PageSnapshot;
-
-        const pageTranslation =
-            snapshot.translations.find((item) => item.locale === locale) ??
-            snapshot.translations.find(
-                (item) => item.locale === DEFAULT_LOCALE,
-            );
-
-        if (!pageTranslation) {
-            throw new NotFoundException('Không tìm thấy trang');
-        }
-
-        // Các ngôn ngữ thực sự có bản đã xuất bản, kèm slug hiện hành,
-        // dùng cho nút chuyển ngôn ngữ và thẻ hreflang
-        const alternates = snapshot.translations.flatMap((item) => {
-            const live = page.translations.find(
-                (translation) => translation.locale === item.locale,
-            );
-
-            return live ? [{ locale: item.locale, slug: live.slug }] : [];
-        });
-
-        const slugOf = (target: SupportedLocale) =>
-            page.translations.find((item) => item.locale === target)?.slug ??
-            null;
-
-        const sections = [...snapshot.sections]
-            .filter((section) => section.isVisible)
-            .sort((a, b) => a.sortOrder - b.sortOrder)
-            .flatMap((section) => {
-                const exact = section.translations.find(
-                    (item) => item.locale === locale,
-                );
-                const chosen =
-                    exact ??
-                    section.translations.find(
-                        (item) => item.locale === DEFAULT_LOCALE,
-                    );
-
-                // Section không có nội dung ở ngôn ngữ nào thì bỏ qua
-                if (!chosen) {
-                    return [];
-                }
-
-                return [
-                    {
-                        id: section.id,
-                        type: section.type,
-                        settings: section.settings ?? null,
-                        content: chosen.content,
-                        locale: chosen.locale,
-                        isFallback: !exact,
-                    },
-                ];
-            });
-
-        return {
+        const result = renderPage({
             id: page.id,
             isHomePage: page.isHomePage,
             version: page.publishedVersion,
             publishedAt: page.publishedAt,
-            requestedLocale: locale,
-            locale: pageTranslation.locale,
-            slug: slugOf(pageTranslation.locale),
-            isFallback: pageTranslation.locale !== locale,
-            availableLocales: alternates.map((item) => item.locale),
-            alternates,
-            title: pageTranslation.title,
-            metaTitle: pageTranslation.metaTitle,
-            metaDescription: pageTranslation.metaDescription,
-            sections,
-        };
+            liveSlugs: page.translations,
+            snapshot: revision.snapshot as unknown as PageSnapshot,
+            locale,
+        });
+
+        if (!result) {
+            throw new NotFoundException('Không tìm thấy trang');
+        }
+
+        return result;
     }
 }

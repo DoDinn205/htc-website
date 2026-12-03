@@ -24,6 +24,7 @@ export type PublicPage = {
   id: string;
   isHomePage: boolean;
   version: number;
+  isPreview?: boolean;
   requestedLocale: Locale;
   locale: Locale;
   slug: string | null;

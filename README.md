@@ -49,7 +49,7 @@ Admin endpoints require the session cookie from `POST /auth/login` and the `SUPE
 | --- | --- |
 | Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `GET /auth/sessions`, `DELETE /auth/sessions/:id` |
 | Users | `/users` CRUD (deactivate on delete) |
-| Pages | `/pages` CRUD, `POST /pages/:id/publish`, `POST /pages/:id/unpublish`, `GET /pages/:id/revisions`, `POST /pages/:id/revisions/:version/restore` |
+| Pages | `/pages` CRUD, `GET /pages/:id/preview?locale=`, `POST /pages/:id/publish`, `POST /pages/:id/unpublish`, `GET /pages/:id/revisions`, `POST /pages/:id/revisions/:version/restore` |
 | Page sections | `/page-sections` CRUD, order and visibility updates |
 | Section templates | `/section-templates` CRUD, status toggle |
 | Public (no auth) | `GET /public/pages/home?locale=vi`, `GET /public/pages/:slug?locale=vi` (slug is looked up in that language) |
@@ -69,6 +69,12 @@ Slugs are per language and unique within a language: `/vi/gioi-thieu` and `/en/a
 - Placeholder artwork lives in `apps/web/public/placeholders/` and is meant to be replaced with official HTC assets.
 - The header navigation is hard-coded in `src/lib/i18n.ts` until the Menus module exists. Links to Projects, Services, News, Careers and Contact show a 404 page until those modules are built.
 
+## Admin UI (`/admin`)
+- Đăng nhập tại http://localhost:3000/admin/login (tài khoản tạo bởi `db:seed`). Giao diện Sáng/Tối, lưu lựa chọn trong trình duyệt.
+- Trình duyệt gọi API qua `/backend/*` (rewrite của Next.js tới `API_URL`), nên cookie phiên cùng origin, không cần CORS. Rewrites được cố định lúc `next build`, vì vậy đặt `API_URL` trước khi build production.
+- Trang: danh sách, tạo trang (VI/EN, slug riêng), chỉnh thông tin + SEO, sections sinh form từ `schema` của template (thêm, sửa, ẩn/hiện, xóa, đổi thứ tự), Xuất bản / Gỡ xuất bản, lịch sử phiên bản và khôi phục, Xem trước bản nháp (`/{locale}/preview/{id}`, cần đăng nhập, noindex).
+- Giới hạn hiện tại: ảnh nhập bằng đường dẫn (chưa có Media Library), richtext là ô HTML (chưa WYSIWYG), chỉ có vai trò SUPER_ADMIN.
+
 ## Section templates
 Each section references a `SectionTemplate` whose `schema.fields` define the editable fields. Supported types: `text`, `textarea`, `richtext`, `image`, `url`, `number`, `boolean`, `select`, `list` (repeating group with `itemFields`, one level deep). `richtext` is sanitized on the server before it is stored.
 
@@ -85,4 +91,4 @@ Each section references a `SectionTemplate` whose `schema.fields` define the edi
 Never commit `.env`. Use `.env.example` as a template. Production secrets must be injected by the deployment environment.
 
 ## Status
-Backend foundation, page builder API, publish workflow and the public home/CMS page rendering are implemented. Admin UI, Media/Cloudinary, Projects, Services, News, Careers, Contacts, Menus and Settings are still to do. Do not publish placeholder content as official HTC information.
+Backend foundation, page builder API, publish workflow, the public home/CMS page rendering and the admin UI for pages/sections are implemented. Media/Cloudinary, Projects, Services, News, Careers, Contacts, Menus and Settings are still to do. Do not publish placeholder content as official HTC information.

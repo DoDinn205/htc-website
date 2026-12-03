@@ -22,6 +22,7 @@ import { CreatePageDto } from './dto/create-page.dto';
 import { UpdatePageDto } from './dto/update-page.dto';
 import { QueryPageDto } from './dto/query-page.dto';
 import { PublishPageDto } from './dto/publish-page.dto';
+import { PublicPageQueryDto } from '../public/dto/public-page-query.dto';
 
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -48,6 +49,15 @@ export class PagesController {
     }
 
     // GET /api/v1/pages/:id
+    // GET /api/v1/pages/:id/preview?locale=vi (đặt trước ':id' không cần thiết vì khác số đoạn đường dẫn)
+    @Get(':id/preview')
+    preview(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Query() query: PublicPageQueryDto,
+    ) {
+        return this.pagesService.preview(id, query.locale ?? 'vi');
+    }
+
     @Get(':id')
     findOne(@Param('id', ParseUUIDPipe) id: string) {
         return this.pagesService.findOne(id);

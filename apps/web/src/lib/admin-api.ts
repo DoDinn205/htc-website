@@ -1,0 +1,106 @@
+// Client của trang quản trị. Mọi lệnh gọi đi qua /backend (rewrite của Next.js tới API),
+// nên trình duyệt chỉ làm việc với cùng origin và cookie phiên hoạt động bình thường.
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    public details?: string[],
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T = unknown>(
+  path: string,
+  options: { method?: string; body?: unknown } = {},
+): Promise<T> {
+  const response = await fetch(`/backend${path}`, {
+    method: options.method ?? 'GET',
+    credentials: 'same-origin',
+    headers: options.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    cache: 'no-store',
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/auth/login')) {
+      window.location.href = '/admin/login';
+    }
+
+    const raw = data?.message;
+    const details = Array.isArray(raw) ? (raw as string[]) : undefined;
+    const message = details ? details.join('; ') : (raw ?? `Lỗi ${response.status}`);
+
+    throw new ApiError(response.status, message, details);
+  }
+
+  return data as T;
+}
+
+// ---- Kiểu dữ liệu dùng trong trang quản trị ----
+export type Locale = 'vi' | 'en';
+export const LOCALES: Locale[] = ['vi', 'en'];
+
+export type PageTranslation = {
+  locale: Locale;
+  slug: string;
+  title: string;
+  metaTitle: string | null;
+  metaDescription: string | null;
+};
+
+export type PageListItem = {
+  id: string;
+  isHomePage: boolean;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  publishedVersion: number | null;
+  hasDraftChanges: boolean;
+  updatedAt: string;
+  translations: PageTranslation[];
+};
+
+export type FieldDef = {
+  key: string;
+  label?: string;
+  type: 'text' | 'textarea' | 'richtext' | 'image' | 'url' | 'number' | 'boolean' | 'select' | 'list';
+  required?: boolean;
+  options?: string[];
+  itemFields?: FieldDef[];
+  maxItems?: number;
+};
+
+export type SectionTemplate = {
+  id: string;
+  name: string;
+  description?: string | null;
+  isActive?: boolean;
+  schema: { fields: FieldDef[] };
+};
+
+export type SectionRow = {
+  id: string;
+  type: string;
+  sortOrder: number;
+  isVisible: boolean;
+  templateId: string | null;
+  template?: SectionTemplate | null;
+  translations: { locale: Locale; content: Record<string, unknown> }[];
+};
+
+export type PageDetail = PageListItem & {
+  translations: PageTranslation[];
+  sections: SectionRow[];
+};
+
+export type RevisionList = {
+  publishedVersion: number | null;
+  items: {
+    id: string;
+    version: number;
+    note: string | null;
+    createdAt: string;
+    isPublished: boolean;
+  }[];
+};

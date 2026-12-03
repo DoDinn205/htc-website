@@ -8,8 +8,8 @@ export function buildMetadata(page: PublicPage): Metadata {
   );
 
   return {
-    title: page.metaTitle ?? `${page.title} | HTC`,
-    description: page.metaDescription ?? undefined,
+    title: page.metaTitle || `${page.title} | HTC`,
+    description: page.metaDescription || undefined,
     alternates: {
       canonical: paths[page.locale],
       languages,
