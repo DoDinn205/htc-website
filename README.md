@@ -30,6 +30,7 @@ Monorepo for the HTC corporate website and its admin CMS.
    pnpm --filter @htc/api db:generate   # generate Prisma client
    pnpm --filter @htc/api db:deploy     # apply migrations
    pnpm --filter @htc/api db:seed       # create Super Admin + section templates
+   pnpm --filter @htc/api db:seed:demo  # optional: sample home + about pages (VI/EN), already published
    ```
 5. Start frontend and backend in separate terminals:
    ```bash
@@ -51,13 +52,22 @@ Admin endpoints require the session cookie from `POST /auth/login` and the `SUPE
 | Pages | `/pages` CRUD, `POST /pages/:id/publish`, `POST /pages/:id/unpublish`, `GET /pages/:id/revisions`, `POST /pages/:id/revisions/:version/restore` |
 | Page sections | `/page-sections` CRUD, order and visibility updates |
 | Section templates | `/section-templates` CRUD, status toggle |
-| Public (no auth) | `GET /public/pages/home?locale=vi`, `GET /public/pages/:slug?locale=vi` |
+| Public (no auth) | `GET /public/pages/home?locale=vi`, `GET /public/pages/:slug?locale=vi` (slug is looked up in that language) |
 
 ## Draft / publish model
 - Editing a page or its sections changes the **working copy** only and sets `hasDraftChanges`.
 - `publish` stores an immutable snapshot as a new `PageRevision` and marks it as `publishedVersion`. The public API serves only that snapshot, so edits never go live by accident.
-- `restore` loads an older revision back into the working copy (sections and translations; slug and home-page flag are kept). Publish again to make it live.
+- `restore` loads an older revision back into the working copy (titles/meta and sections). Existing languages and all slugs are kept as they are. Publish again to make it live.
 - `unpublish` returns the page to `DRAFT`; its revisions are kept.
+
+## Languages and slugs
+Slugs are per language and unique within a language: `/vi/gioi-thieu` and `/en/about` are the same page. The slug lives on the page translation (`PageTranslation.slug`) and takes effect immediately; titles, meta and sections only go live on publish. The home page has no slug in its URL (`/vi`, `/en`). The language switcher and `hreflang` links use the slug of each language.
+
+## Public website (`apps/web`)
+- Routes: `/{vi|en}` (home), `/{vi|en}/{slug}` (CMS page). `/` redirects to `/vi` (or `/en` when the browser prefers English).
+- Server components call `API_URL` (see `.env.example`) and cache for 30 seconds; section types map to React components in `src/components/sections`.
+- Placeholder artwork lives in `apps/web/public/placeholders/` and is meant to be replaced with official HTC assets.
+- The header navigation is hard-coded in `src/lib/i18n.ts` until the Menus module exists. Links to Projects, Services, News, Careers and Contact show a 404 page until those modules are built.
 
 ## Section templates
 Each section references a `SectionTemplate` whose `schema.fields` define the editable fields. Supported types: `text`, `textarea`, `richtext`, `image`, `url`, `number`, `boolean`, `select`, `list` (repeating group with `itemFields`, one level deep). `richtext` is sanitized on the server before it is stored.
@@ -75,4 +85,4 @@ Each section references a `SectionTemplate` whose `schema.fields` define the edi
 Never commit `.env`. Use `.env.example` as a template. Production secrets must be injected by the deployment environment.
 
 ## Status
-Backend foundation, page builder API and publish workflow are implemented. Admin UI, public site rendering, Media/Cloudinary, Projects, Services, News, Careers, Contacts, Menus and Settings are still to do. Do not publish placeholder content as official HTC information.
+Backend foundation, page builder API, publish workflow and the public home/CMS page rendering are implemented. Admin UI, Media/Cloudinary, Projects, Services, News, Careers, Contacts, Menus and Settings are still to do. Do not publish placeholder content as official HTC information.

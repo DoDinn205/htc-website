@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Placeholder architectural drawing">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#1b2d44" stroke-opacity="0.09" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="900" fill="#ece8df"/>
+  <rect width="1200" height="900" fill="url(#grid)"/>
+
+  <!-- tower elevation -->
+  <g fill="none" stroke="#14253a" stroke-width="3" stroke-linejoin="round">
+    <path d="M420 780 V300 L560 220 V780 Z" fill="#14253a" fill-opacity="0.92"/>
+    <path d="M560 220 L760 300 V780 H560 Z" fill="#24405e" fill-opacity="0.92"/>
+    <path d="M560 220 V150" stroke="#b08d57" stroke-width="5"/>
+  </g>
+  <g stroke="#ece8df" stroke-opacity="0.35" stroke-width="2">
+    <path d="M420 360 H560 M420 440 H560 M420 520 H560 M420 600 H560 M420 680 H560"/>
+    <path d="M560 340 H760 M560 420 H760 M560 500 H760 M560 580 H760 M560 660 H760 M560 740 H760"/>
+  </g>
+
+  <!-- low block -->
+  <g fill="#b08d57" fill-opacity="0.9">
+    <rect x="780" y="620" width="260" height="160"/>
+    <rect x="200" y="660" width="200" height="120"/>
+  </g>
+  <g stroke="#ece8df" stroke-opacity="0.6" stroke-width="2">
+    <path d="M780 680 H1040 M780 740 H1040 M200 720 H400"/>
+  </g>
+
+  <!-- ground and dimension lines -->
+  <path d="M120 780 H1080" stroke="#14253a" stroke-width="4"/>
+  <g stroke="#14253a" stroke-width="2" fill="none">
+    <path d="M420 830 H760 M420 820 V840 M760 820 V840"/>
+    <path d="M840 220 V780 M830 220 H850 M830 780 H850"/>
+  </g>
+  <circle cx="950" cy="190" r="46" fill="none" stroke="#b08d57" stroke-width="4"/>
+</svg>

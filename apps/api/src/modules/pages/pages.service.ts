@@ -18,7 +18,7 @@ import {
 
 const PAGE_STATE_SELECT = {
     id: true,
-    slug: true,
+    translations: { select: { locale: true, slug: true } },
     status: true,
     isHomePage: true,
     publishedVersion: true,
@@ -47,10 +47,20 @@ export class PagesService {
                     translations: {
                         some: {
                             ...(query.locale ? { locale: query.locale } : {}),
-                            title: {
-                                contains: query.search,
-                                mode: 'insensitive',
-                            },
+                            OR: [
+                                {
+                                    title: {
+                                        contains: query.search,
+                                        mode: 'insensitive',
+                                    },
+                                },
+                                {
+                                    slug: {
+                                        contains: query.search,
+                                        mode: 'insensitive',
+                                    },
+                                },
+                            ],
                         },
                     },
                 }
@@ -136,14 +146,7 @@ export class PagesService {
             );
         }
 
-        const existingPage = await this.prisma.page.findUnique({
-            where: { slug: dto.slug },
-            select: { id: true },
-        });
-
-        if (existingPage) {
-            throw new ConflictException('Slug đã tồn tại');
-        }
+        await this.assertSlugsAvailable(this.prisma, dto.translations);
 
         try {
             return await this.prisma.$transaction(async (tx) => {
@@ -160,11 +163,11 @@ export class PagesService {
 
                 const createdPage = await tx.page.create({
                     data: {
-                        slug: dto.slug,
                         isHomePage: dto.isHomePage ?? false,
                         translations: {
                             create: dto.translations.map((translation) => ({
                                 locale: translation.locale,
+                                slug: translation.slug,
                                 title: translation.title,
                                 metaTitle: translation.metaTitle,
                                 metaDescription: translation.metaDescription,
@@ -184,10 +187,10 @@ export class PagesService {
                         entityId: createdPage.id,
                         ipAddress,
                         details: {
-                            slug: createdPage.slug,
                             isHomePage: createdPage.isHomePage,
                             translations: createdPage.translations.map((item) => ({
                                 locale: item.locale,
+                                slug: item.slug,
                                 title: item.title,
                             })),
                         },
@@ -256,14 +259,33 @@ export class PagesService {
                     });
                 }
 
+                if (dto.translations) {
+                    await this.assertSlugsAvailable(tx, dto.translations, id);
+                }
+
+                // Chỉ đánh dấu "có thay đổi chưa xuất bản" khi tiêu đề/meta thực sự đổi.
+                // Chỉ đổi slug thì có hiệu lực ngay và không cần xuất bản lại.
+                const contentChanged = (dto.translations ?? []).some((next) => {
+                    const current = existingPage.translations.find(
+                        (item) => item.locale === next.locale,
+                    );
+
+                    return (
+                        !current ||
+                        current.title !== next.title ||
+                        (current.metaTitle ?? null) !== (next.metaTitle ?? null) ||
+                        (current.metaDescription ?? null) !==
+                        (next.metaDescription ?? null)
+                    );
+                });
+
                 await tx.page.update({
                     where: { id },
                     data: {
-                        ...(dto.slug !== undefined ? { slug: dto.slug } : {}),
                         ...(dto.isHomePage !== undefined
                             ? { isHomePage: dto.isHomePage }
                             : {}),
-                        ...(dto.translations ? { hasDraftChanges: true } : {}),
+                        ...(contentChanged ? { hasDraftChanges: true } : {}),
                     },
                 });
 
@@ -280,11 +302,13 @@ export class PagesService {
                             create: {
                                 pageId: id,
                                 locale: translation.locale,
+                                slug: translation.slug,
                                 title: translation.title,
                                 metaTitle: translation.metaTitle,
                                 metaDescription: translation.metaDescription,
                             },
                             update: {
+                                slug: translation.slug,
                                 title: translation.title,
                                 metaTitle: translation.metaTitle,
                                 metaDescription: translation.metaDescription,
@@ -309,12 +333,10 @@ export class PagesService {
                         ipAddress,
                         details: {
                             before: {
-                                slug: existingPage.slug,
                                 isHomePage: existingPage.isHomePage,
                                 translations: existingPage.translations,
                             },
                             after: {
-                                slug: updatedPage.slug,
                                 isHomePage: updatedPage.isHomePage,
                                 translations: updatedPage.translations,
                             },
@@ -382,12 +404,10 @@ export class PagesService {
                     ipAddress,
                     details: {
                         before: {
-                            slug: existingPage.slug,
                             status: existingPage.status,
                             isHomePage: existingPage.isHomePage,
                         },
                         after: {
-                            slug: archivedPage.slug,
                             status: archivedPage.status,
                             isHomePage: archivedPage.isHomePage,
                         },
@@ -564,7 +584,7 @@ export class PagesService {
     }
 
     // Khôi phục một phiên bản vào bản nháp. Cần xuất bản lại để lên website.
-    // Khôi phục nội dung (bản dịch trang + sections); slug và isHomePage giữ nguyên.
+    // Khôi phục nội dung (tiêu đề/meta + sections); slug và isHomePage giữ nguyên.
     async restoreRevision(
         id: string,
         version: number,
@@ -603,31 +623,51 @@ export class PagesService {
                 );
             }
 
-            // Bản dịch trang: thay bằng đúng tập bản dịch trong snapshot
-            const snapshotLocales = snapshot.translations.map(
-                (item) => item.locale,
-            );
-
-            await tx.pageTranslation.deleteMany({
-                where: { pageId: id, locale: { notIn: snapshotLocales } },
+            // Bản dịch trang: khôi phục tiêu đề/meta. Không xóa ngôn ngữ nào đang có
+            // (xóa sẽ làm mất URL công khai của ngôn ngữ đó) và không đổi slug đang dùng.
+            const liveTranslations = await tx.pageTranslation.findMany({
+                where: { pageId: id },
+                select: { locale: true },
             });
+            const liveLocales = new Set(liveTranslations.map((item) => item.locale));
 
             for (const translation of snapshot.translations) {
-                await tx.pageTranslation.upsert({
-                    where: {
-                        pageId_locale: {
-                            pageId: id,
-                            locale: translation.locale,
+                if (liveLocales.has(translation.locale)) {
+                    await tx.pageTranslation.update({
+                        where: {
+                            pageId_locale: {
+                                pageId: id,
+                                locale: translation.locale,
+                            },
                         },
-                    },
-                    create: {
+                        data: {
+                            title: translation.title,
+                            metaTitle: translation.metaTitle,
+                            metaDescription: translation.metaDescription,
+                        },
+                    });
+
+                    continue;
+                }
+
+                // Ngôn ngữ đã bị xóa kể từ phiên bản này: tạo lại bằng slug đã lưu
+                if (!translation.slug) {
+                    throw new BadRequestException(
+                        `Phiên bản này không lưu slug cho ngôn ngữ "${translation.locale}" nên không thể tạo lại bản dịch đó`,
+                    );
+                }
+
+                await this.assertSlugsAvailable(
+                    tx,
+                    [{ locale: translation.locale, slug: translation.slug }],
+                    id,
+                );
+
+                await tx.pageTranslation.create({
+                    data: {
                         pageId: id,
                         locale: translation.locale,
-                        title: translation.title,
-                        metaTitle: translation.metaTitle,
-                        metaDescription: translation.metaDescription,
-                    },
-                    update: {
+                        slug: translation.slug,
                         title: translation.title,
                         metaTitle: translation.metaTitle,
                         metaDescription: translation.metaDescription,
@@ -712,5 +752,29 @@ export class PagesService {
                 },
             });
         });
+    }
+
+    // Slug phải duy nhất trong cùng ngôn ngữ (không tính chính trang đang sửa)
+    private async assertSlugsAvailable(
+        db: Prisma.TransactionClient | PrismaService,
+        translations: { locale: 'vi' | 'en'; slug: string }[],
+        excludePageId?: string,
+    ) {
+        const taken = await db.pageTranslation.findFirst({
+            where: {
+                OR: translations.map((item) => ({
+                    locale: item.locale,
+                    slug: item.slug,
+                })),
+                ...(excludePageId ? { pageId: { not: excludePageId } } : {}),
+            },
+            select: { locale: true, slug: true },
+        });
+
+        if (taken) {
+            throw new ConflictException(
+                `Slug "${taken.slug}" đã tồn tại trong ngôn ngữ "${taken.locale}"`,
+            );
+        }
     }
 }

@@ -169,6 +169,13 @@ async function main() {
         );
     }
 
+    // Cùng quy tắc với màn đăng nhập (IsEmail): cần có tên miền, ví dụ admin@congty.vn
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        throw new Error(
+            `ADMIN_EMAIL "${email}" is not a valid email address (expected something like admin@example.com)`,
+        );
+    }
+
     if (Buffer.byteLength(password, 'utf8') > 72) {
         throw new Error('Admin password must not exceed 72 bytes');
     }

@@ -64,8 +64,8 @@ export class PageSectionsService {
                 page: {
                     select: {
                         id: true,
-                        slug: true,
                         status: true,
+                        translations: { select: { locale: true, slug: true } },
                     },
                 },
                 template: true,

@@ -21,6 +21,16 @@ export class CreatePageTranslationDto {
     })
     locale!: 'vi' | 'en';
 
+    // Slug riêng cho từng ngôn ngữ, duy nhất trong cùng ngôn ngữ (ví dụ vi: gioi-thieu, en: about).
+    @IsString()
+    @IsNotEmpty({ message: 'Slug không được để trống' })
+    @MaxLength(255)
+    @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
+        message:
+            'Slug chỉ được chứa chữ thường, số và dấu gạch ngang',
+    })
+    slug!: string;
+
     @IsString()
     @IsNotEmpty({ message: 'Tiêu đề không được để trống' })
     @MaxLength(255)
@@ -38,15 +48,6 @@ export class CreatePageTranslationDto {
 }
 
 export class CreatePageDto {
-    @IsString()
-    @IsNotEmpty({ message: 'Slug không được để trống' })
-    @MaxLength(255)
-    @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
-        message:
-            'Slug chỉ được chứa chữ thường, số và dấu gạch ngang',
-    })
-    slug!: string;
-
     @IsOptional()
     @IsBoolean()
     isHomePage?: boolean;

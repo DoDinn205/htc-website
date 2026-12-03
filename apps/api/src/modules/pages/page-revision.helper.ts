@@ -5,14 +5,16 @@ export type SupportedLocale = 'vi' | 'en';
 
 /**
  * Immutable copy of a page's content, stored in PageRevision.snapshot.
- * Only content is versioned. `slug` and `isHomePage` are recorded for reference
- * but are NOT restored (they take effect immediately on the live page).
+ * Only content is versioned. Per-language `slug` and `isHomePage` are recorded for
+ * reference but are NOT restored over live values (URLs take effect immediately).
+ * Revisions created before slugs became per-language have no `slug` fields.
  */
 export type PageSnapshot = {
-    slug: string;
+    slug?: string;
     isHomePage: boolean;
     translations: {
         locale: SupportedLocale;
+        slug?: string;
         title: string;
         metaTitle: string | null;
         metaDescription: string | null;
@@ -75,10 +77,10 @@ export async function buildPageSnapshot(
     }
 
     return {
-        slug: page.slug,
         isHomePage: page.isHomePage,
         translations: page.translations.map((item) => ({
             locale: item.locale,
+            slug: item.slug,
             title: item.title,
             metaTitle: item.metaTitle,
             metaDescription: item.metaDescription,

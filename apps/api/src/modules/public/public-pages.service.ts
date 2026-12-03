@@ -8,40 +8,63 @@ import {
 const DEFAULT_LOCALE: SupportedLocale = 'vi';
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const PUBLISHED_PAGE = {
+    deletedAt: null,
+    status: 'PUBLISHED',
+    publishedVersion: { not: null },
+} as const;
+
 @Injectable()
 export class PublicPagesService {
     constructor(private readonly prisma: PrismaService) { }
 
-    getHome(locale: SupportedLocale = DEFAULT_LOCALE) {
-        return this.getPublished({ isHomePage: true }, locale);
+    // Trang chủ không có slug trong URL: /vi và /en
+    async getHome(locale: SupportedLocale = DEFAULT_LOCALE) {
+        const page = await this.prisma.page.findFirst({
+            where: { ...PUBLISHED_PAGE, isHomePage: true },
+            select: { id: true },
+        });
+
+        if (!page) {
+            throw new NotFoundException('Không tìm thấy trang');
+        }
+
+        return this.render(page.id, locale);
     }
 
-    getBySlug(slug: string, locale: SupportedLocale = DEFAULT_LOCALE) {
+    // Slug được tra theo đúng ngôn ngữ yêu cầu: /en/about khác /vi/gioi-thieu
+    async getBySlug(slug: string, locale: SupportedLocale = DEFAULT_LOCALE) {
         if (!SLUG_PATTERN.test(slug)) {
             throw new NotFoundException('Không tìm thấy trang');
         }
 
-        return this.getPublished({ slug }, locale);
+        const match = await this.prisma.pageTranslation.findFirst({
+            where: {
+                locale,
+                slug,
+                page: { ...PUBLISHED_PAGE },
+            },
+            select: { pageId: true },
+        });
+
+        if (!match) {
+            throw new NotFoundException('Không tìm thấy trang');
+        }
+
+        return this.render(match.pageId, locale);
     }
 
     // Chỉ phục vụ snapshot đã xuất bản, không bao giờ đọc bản nháp đang chỉnh sửa.
-    private async getPublished(
-        where: { slug: string } | { isHomePage: true },
-        locale: SupportedLocale,
-    ) {
+    // Slug lấy từ bảng đang dùng (có hiệu lực ngay), nội dung lấy từ snapshot.
+    private async render(pageId: string, locale: SupportedLocale) {
         const page = await this.prisma.page.findFirst({
-            where: {
-                ...where,
-                deletedAt: null,
-                status: 'PUBLISHED',
-                publishedVersion: { not: null },
-            },
+            where: { id: pageId, ...PUBLISHED_PAGE },
             select: {
                 id: true,
-                slug: true,
                 isHomePage: true,
                 publishedVersion: true,
                 publishedAt: true,
+                translations: { select: { locale: true, slug: true } },
             },
         });
 
@@ -75,6 +98,20 @@ export class PublicPagesService {
             throw new NotFoundException('Không tìm thấy trang');
         }
 
+        // Các ngôn ngữ thực sự có bản đã xuất bản, kèm slug hiện hành,
+        // dùng cho nút chuyển ngôn ngữ và thẻ hreflang
+        const alternates = snapshot.translations.flatMap((item) => {
+            const live = page.translations.find(
+                (translation) => translation.locale === item.locale,
+            );
+
+            return live ? [{ locale: item.locale, slug: live.slug }] : [];
+        });
+
+        const slugOf = (target: SupportedLocale) =>
+            page.translations.find((item) => item.locale === target)?.slug ??
+            null;
+
         const sections = [...snapshot.sections]
             .filter((section) => section.isVisible)
             .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -107,14 +144,15 @@ export class PublicPagesService {
 
         return {
             id: page.id,
-            slug: page.slug,
             isHomePage: page.isHomePage,
             version: page.publishedVersion,
             publishedAt: page.publishedAt,
             requestedLocale: locale,
             locale: pageTranslation.locale,
+            slug: slugOf(pageTranslation.locale),
             isFallback: pageTranslation.locale !== locale,
-            availableLocales: snapshot.translations.map((item) => item.locale),
+            availableLocales: alternates.map((item) => item.locale),
+            alternates,
             title: pageTranslation.title,
             metaTitle: pageTranslation.metaTitle,
             metaDescription: pageTranslation.metaDescription,
