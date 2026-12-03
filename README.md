@@ -1,10 +1,11 @@
-# HTC Website Revamp — DEV-01 Foundation
-Monorepo starter for the approved HTC architecture.
+# HTC Website Revamp
+
+Monorepo for the HTC corporate website and its admin CMS.
 
 ## Stack
-- Frontend: Next.js + React + TypeScript
-- Backend: NestJS + TypeScript
-- Database: PostgreSQL
+- Frontend: Next.js + React + TypeScript (`apps/web`)
+- Backend: NestJS + TypeScript, REST (`apps/api`)
+- Database: PostgreSQL + Prisma
 - Local orchestration: Docker Compose
 - Package manager: pnpm workspaces
 
@@ -14,7 +15,7 @@ Monorepo starter for the approved HTC architecture.
 - Docker Desktop / Docker Engine with Compose
 
 ## Quick start
-1. Copy `.env.example` to `.env`.
+1. Copy `.env.example` to `.env` (and for Prisma commands also to `apps/api/.env`, or export the variables). Set `ADMIN_*` to your own values.
 2. Start PostgreSQL:
    ```bash
    docker compose up -d db
@@ -24,18 +25,61 @@ Monorepo starter for the approved HTC architecture.
    corepack enable
    pnpm install
    ```
-4. Start frontend and backend in separate terminals:
+4. Prepare the database:
+   ```bash
+   pnpm --filter @htc/api db:generate   # generate Prisma client
+   pnpm --filter @htc/api db:deploy     # apply migrations
+   pnpm --filter @htc/api db:seed       # create Super Admin + section templates
+   pnpm --filter @htc/api db:seed:demo  # optional: sample home + about pages (VI/EN), already published
+   ```
+5. Start frontend and backend in separate terminals:
    ```bash
    pnpm --filter @htc/web dev
    pnpm --filter @htc/api start:dev
    ```
-5. Open:
+6. Open:
    - Frontend: http://localhost:3000
    - API health: http://localhost:4000/api/v1/health
    - PostgreSQL: localhost:5432
 
+## API overview (`/api/v1`)
+Admin endpoints require the session cookie from `POST /auth/login` and the `SUPER_ADMIN` role.
+
+| Area | Endpoints |
+| --- | --- |
+| Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `GET /auth/sessions`, `DELETE /auth/sessions/:id` |
+| Users | `/users` CRUD (deactivate on delete) |
+| Pages | `/pages` CRUD, `GET /pages/:id/preview?locale=`, `POST /pages/:id/publish`, `POST /pages/:id/unpublish`, `GET /pages/:id/revisions`, `POST /pages/:id/revisions/:version/restore` |
+| Page sections | `/page-sections` CRUD, order and visibility updates |
+| Section templates | `/section-templates` CRUD, status toggle |
+| Public (no auth) | `GET /public/pages/home?locale=vi`, `GET /public/pages/:slug?locale=vi` (slug is looked up in that language) |
+
+## Draft / publish model
+- Editing a page or its sections changes the **working copy** only and sets `hasDraftChanges`.
+- `publish` stores an immutable snapshot as a new `PageRevision` and marks it as `publishedVersion`. The public API serves only that snapshot, so edits never go live by accident.
+- `restore` loads an older revision back into the working copy (titles/meta and sections). Existing languages and all slugs are kept as they are. Publish again to make it live.
+- `unpublish` returns the page to `DRAFT`; its revisions are kept.
+
+## Languages and slugs
+Slugs are per language and unique within a language: `/vi/gioi-thieu` and `/en/about` are the same page. The slug lives on the page translation (`PageTranslation.slug`) and takes effect immediately; titles, meta and sections only go live on publish. The home page has no slug in its URL (`/vi`, `/en`). The language switcher and `hreflang` links use the slug of each language.
+
+## Public website (`apps/web`)
+- Routes: `/{vi|en}` (home), `/{vi|en}/{slug}` (CMS page). `/` redirects to `/vi` (or `/en` when the browser prefers English).
+- Server components call `API_URL` (see `.env.example`) and cache for 30 seconds; section types map to React components in `src/components/sections`.
+- Placeholder artwork lives in `apps/web/public/placeholders/` and is meant to be replaced with official HTC assets.
+- The header navigation is hard-coded in `src/lib/i18n.ts` until the Menus module exists. Links to Projects, Services, News, Careers and Contact show a 404 page until those modules are built.
+
+## Admin UI (`/admin`)
+- Đăng nhập tại http://localhost:3000/admin/login (tài khoản tạo bởi `db:seed`). Giao diện Sáng/Tối, lưu lựa chọn trong trình duyệt.
+- Trình duyệt gọi API qua `/backend/*` (rewrite của Next.js tới `API_URL`), nên cookie phiên cùng origin, không cần CORS. Rewrites được cố định lúc `next build`, vì vậy đặt `API_URL` trước khi build production.
+- Trang: danh sách, tạo trang (VI/EN, slug riêng), chỉnh thông tin + SEO, sections sinh form từ `schema` của template (thêm, sửa, ẩn/hiện, xóa, đổi thứ tự), Xuất bản / Gỡ xuất bản, lịch sử phiên bản và khôi phục, Xem trước bản nháp (`/{locale}/preview/{id}`, cần đăng nhập, noindex).
+- Giới hạn hiện tại: ảnh nhập bằng đường dẫn (chưa có Media Library), richtext là ô HTML (chưa WYSIWYG), chỉ có vai trò SUPER_ADMIN.
+
+## Section templates
+Each section references a `SectionTemplate` whose `schema.fields` define the editable fields. Supported types: `text`, `textarea`, `richtext`, `image`, `url`, `number`, `boolean`, `select`, `list` (repeating group with `itemFields`, one level deep). `richtext` is sanitized on the server before it is stored.
+
 ## Docker
-`docker compose up --build` starts frontend, backend and database. The app containers use development commands; for production, add dedicated build targets, migrations, health checks, secrets management and a reverse proxy.
+`docker compose up --build` starts frontend, backend and database with development commands. For production add dedicated build targets, migration step, health checks, secrets management and a reverse proxy (see `infra/README.md`).
 
 ## Workspace layout
 - `apps/web`: Next.js public website / future admin UI
@@ -46,5 +90,5 @@ Monorepo starter for the approved HTC architecture.
 ## Environment
 Never commit `.env`. Use `.env.example` as a template. Production secrets must be injected by the deployment environment.
 
-## Important
-This is a clean foundation scaffold, not a completed website. No real CMS modules, authentication, database schema/migrations, Cloudinary or SMTP integration are implemented yet. Those are subsequent DEV tasks. Do not publish placeholder content as official HTC information.
+## Status
+Backend foundation, page builder API, publish workflow, the public home/CMS page rendering and the admin UI for pages/sections are implemented. Media/Cloudinary, Projects, Services, News, Careers, Contacts, Menus and Settings are still to do. Do not publish placeholder content as official HTC information.

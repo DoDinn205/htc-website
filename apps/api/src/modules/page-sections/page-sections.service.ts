@@ -1,4 +1,3 @@
-
 import {
     BadRequestException,
     ConflictException,
@@ -8,32 +7,21 @@ import {
 
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+    lockPage,
+    markDraftChanged,
+} from '../pages/page-revision.helper';
 
 import { CreatePageSectionDto } from './dto/create-page-section.dto';
 import { UpdatePageSectionDto } from './dto/update-page-section.dto';
 import { UpdateSectionOrderDto } from './dto/update-section-order.dto';
+import {
+    SectionTemplateSchema,
+    normalizeSectionContent,
+} from './section-content';
 
-type SectionField = {
-    key: string;
-    label: string;
-    type:
-    | 'text'
-    | 'textarea'
-    | 'richtext'
-    | 'image'
-    | 'url'
-    | 'number'
-    | 'boolean'
-    | 'select';
-    required?: boolean;
-    options?: string[];
-};
-
-type SectionTemplateSchema = {
-    version?: number;
-    fields: SectionField[];
-};
-
+// Mọi thao tác ở đây chỉ thay đổi bản nháp (working copy) của trang.
+// Nội dung chỉ lên website công khai khi gọi POST /pages/:id/publish.
 @Injectable()
 export class PageSectionsService {
     constructor(private readonly prisma: PrismaService) { }
@@ -76,8 +64,8 @@ export class PageSectionsService {
                 page: {
                     select: {
                         id: true,
-                        slug: true,
                         status: true,
+                        translations: { select: { locale: true, slug: true } },
                     },
                 },
                 template: true,
@@ -104,11 +92,14 @@ export class PageSectionsService {
         this.validateTranslations(dto.translations);
 
         return this.prisma.$transaction(async (tx) => {
+            await lockPage(tx, dto.pageId);
+
             const page = await tx.page.findFirst({
                 where: {
                     id: dto.pageId,
                     deletedAt: null,
                 },
+                select: { id: true },
             });
 
             if (!page) {
@@ -121,14 +112,14 @@ export class PageSectionsService {
                 dto.type,
             );
 
-            if (template) {
-                for (const translation of dto.translations) {
-                    this.validateContent(
-                        translation.content,
-                        template.schema,
-                    );
-                }
-            }
+            // Lưu bản đã được kiểm tra và làm sạch, không lưu dữ liệu thô
+            const translations = dto.translations.map((translation) => ({
+                locale: translation.locale,
+                content: normalizeSectionContent(
+                    translation.content,
+                    template.schema,
+                ),
+            }));
 
             const section = await tx.pageSection.create({
                 data: {
@@ -141,7 +132,7 @@ export class PageSectionsService {
                         | Prisma.InputJsonValue
                         | undefined,
                     translations: {
-                        create: dto.translations.map((translation) => ({
+                        create: translations.map((translation) => ({
                             locale: translation.locale,
                             content: translation.content as Prisma.InputJsonValue,
                         })),
@@ -153,12 +144,7 @@ export class PageSectionsService {
                 },
             });
 
-            await this.createRevision(
-                tx,
-                dto.pageId,
-                userId,
-                'Thêm section mới',
-            );
+            await markDraftChanged(tx, dto.pageId);
 
             await tx.auditLog.create({
                 data: {
@@ -194,6 +180,17 @@ export class PageSectionsService {
         }
 
         return this.prisma.$transaction(async (tx) => {
+            const located = await tx.pageSection.findUnique({
+                where: { id },
+                select: { pageId: true },
+            });
+
+            if (!located) {
+                throw new NotFoundException('Không tìm thấy section');
+            }
+
+            await lockPage(tx, located.pageId);
+
             const existing = await tx.pageSection.findUnique({
                 where: { id },
                 include: {
@@ -206,28 +203,39 @@ export class PageSectionsService {
                 throw new NotFoundException('Không tìm thấy section');
             }
 
-            if (existing.pageId) {
-                await this.lockPage(tx, existing.pageId);
-            }
-
             const nextType = dto.type ?? existing.type;
 
-            const template = await this.getAndValidateTemplate(
-                tx,
-                existing.templateId ?? undefined,
-                nextType,
-            );
+            let normalizedTranslations:
+                | { locale: 'vi' | 'en'; content: Record<string, unknown> }[]
+                | undefined;
 
-            if (template && dto.translations) {
-                for (const translation of dto.translations) {
-                    this.validateContent(
-                        translation.content,
-                        template.schema,
+            if (dto.translations || dto.type !== undefined) {
+                if (!existing.templateId) {
+                    throw new BadRequestException(
+                        'Section chưa gắn template nên không thể chỉnh nội dung. Hãy xóa và tạo lại section từ một template.',
+                    );
+                }
+
+                const template = await this.getAndValidateTemplate(
+                    tx,
+                    existing.templateId,
+                    nextType,
+                );
+
+                if (dto.translations) {
+                    normalizedTranslations = dto.translations.map(
+                        (translation) => ({
+                            locale: translation.locale,
+                            content: normalizeSectionContent(
+                                translation.content,
+                                template.schema,
+                            ),
+                        }),
                     );
                 }
             }
 
-            const updated = await tx.pageSection.update({
+            await tx.pageSection.update({
                 where: { id },
                 data: {
                     ...(dto.type !== undefined ? { type: dto.type } : {}),
@@ -247,8 +255,8 @@ export class PageSectionsService {
 
             // Cập nhật hoặc tạo bản dịch theo locale.
             // Những locale không gửi lên vẫn được giữ nguyên.
-            if (dto.translations) {
-                for (const translation of dto.translations) {
+            if (normalizedTranslations) {
+                for (const translation of normalizedTranslations) {
                     await tx.pageSectionTranslation.upsert({
                         where: {
                             sectionId_locale: {
@@ -276,12 +284,7 @@ export class PageSectionsService {
                 },
             });
 
-            await this.createRevision(
-                tx,
-                existing.pageId,
-                userId,
-                'Cập nhật section',
-            );
+            await markDraftChanged(tx, existing.pageId);
 
             await tx.auditLog.create({
                 data: {
@@ -336,7 +339,7 @@ export class PageSectionsService {
         }
 
         return this.prisma.$transaction(async (tx) => {
-            await this.lockPage(tx, pageId);
+            await lockPage(tx, pageId);
 
             const page = await tx.page.findFirst({
                 where: {
@@ -371,12 +374,7 @@ export class PageSectionsService {
                 });
             }
 
-            await this.createRevision(
-                tx,
-                pageId,
-                userId,
-                'Thay đổi thứ tự section',
-            );
+            await markDraftChanged(tx, pageId);
 
             await tx.auditLog.create({
                 data: {
@@ -417,6 +415,17 @@ export class PageSectionsService {
         ipAddress?: string,
     ) {
         return this.prisma.$transaction(async (tx) => {
+            const located = await tx.pageSection.findUnique({
+                where: { id },
+                select: { pageId: true },
+            });
+
+            if (!located) {
+                throw new NotFoundException('Không tìm thấy section');
+            }
+
+            await lockPage(tx, located.pageId);
+
             const existing = await tx.pageSection.findUnique({
                 where: { id },
             });
@@ -425,19 +434,12 @@ export class PageSectionsService {
                 throw new NotFoundException('Không tìm thấy section');
             }
 
-            await this.lockPage(tx, existing.pageId);
-
             const updated = await tx.pageSection.update({
                 where: { id },
                 data: { isVisible },
             });
 
-            await this.createRevision(
-                tx,
-                existing.pageId,
-                userId,
-                isVisible ? 'Hiển thị section' : 'Ẩn section',
-            );
+            await markDraftChanged(tx, existing.pageId);
 
             await tx.auditLog.create({
                 data: {
@@ -467,6 +469,17 @@ export class PageSectionsService {
         ipAddress?: string,
     ) {
         return this.prisma.$transaction(async (tx) => {
+            const located = await tx.pageSection.findUnique({
+                where: { id },
+                select: { pageId: true },
+            });
+
+            if (!located) {
+                throw new NotFoundException('Không tìm thấy section');
+            }
+
+            await lockPage(tx, located.pageId);
+
             const existing = await tx.pageSection.findUnique({
                 where: { id },
                 include: {
@@ -478,18 +491,11 @@ export class PageSectionsService {
                 throw new NotFoundException('Không tìm thấy section');
             }
 
-            await this.lockPage(tx, existing.pageId);
-
             await tx.pageSection.delete({
                 where: { id },
             });
 
-            await this.createRevision(
-                tx,
-                existing.pageId,
-                userId,
-                'Xóa section',
-            );
+            await markDraftChanged(tx, existing.pageId);
 
             await tx.auditLog.create({
                 data: {
@@ -519,13 +525,9 @@ export class PageSectionsService {
 
     private async getAndValidateTemplate(
         tx: Prisma.TransactionClient,
-        templateId: string | undefined,
+        templateId: string,
         sectionType: string,
     ) {
-        if (!templateId) {
-            return null;
-        }
-
         const template = await tx.sectionTemplate.findUnique({
             where: { id: templateId },
         });
@@ -566,79 +568,7 @@ export class PageSectionsService {
     }
 
     // ==========================================
-    // 9. KIỂM TRA CONTENT THEO SCHEMA
-    // ==========================================
-
-    private validateContent(
-        content: Record<string, unknown>,
-        schema: SectionTemplateSchema,
-    ) {
-        const allowedKeys = schema.fields.map((field) => field.key);
-
-        // Không cho phép gửi field không tồn tại trong template
-        for (const key of Object.keys(content)) {
-            if (!allowedKeys.includes(key)) {
-                throw new BadRequestException(
-                    `Trường "${key}" không tồn tại trong template`,
-                );
-            }
-        }
-
-        for (const field of schema.fields) {
-            const value = content[field.key];
-
-            if (
-                field.required &&
-                (value === undefined || value === null || value === '')
-            ) {
-                throw new BadRequestException(
-                    `Trường "${field.key}" là bắt buộc`,
-                );
-            }
-
-            if (value === undefined || value === null) {
-                continue;
-            }
-
-            let valid = false;
-
-            switch (field.type) {
-                case 'text':
-                case 'textarea':
-                case 'richtext':
-                case 'image':
-                case 'url':
-                    valid = typeof value === 'string';
-                    break;
-
-                case 'number':
-                    valid =
-                        typeof value === 'number' &&
-                        Number.isFinite(value);
-                    break;
-
-                case 'boolean':
-                    valid = typeof value === 'boolean';
-                    break;
-
-                case 'select':
-                    valid =
-                        typeof value === 'string' &&
-                        Array.isArray(field.options) &&
-                        field.options.includes(value);
-                    break;
-            }
-
-            if (!valid) {
-                throw new BadRequestException(
-                    `Giá trị của trường "${field.key}" không đúng kiểu dữ liệu`,
-                );
-            }
-        }
-    }
-
-    // ==========================================
-    // 10. KIỂM TRA BẢN DỊCH
+    // 9. KIỂM TRA BẢN DỊCH
     // ==========================================
 
     private validateTranslations(
@@ -651,80 +581,5 @@ export class PageSectionsService {
                 'Không được khai báo trùng ngôn ngữ',
             );
         }
-    }
-
-    // ==========================================
-    // 11. KHÓA TRANSACTION THEO PAGE
-    // ==========================================
-
-    private async lockPage(
-        tx: Prisma.TransactionClient,
-        pageId: string,
-    ) {
-        // Tạo khóa ổn định theo UUID của Page
-        const lockKey = pageId
-            .replace(/-/g, '')
-            .slice(0, 15);
-
-        await tx.$executeRaw`
-      SELECT pg_advisory_xact_lock(
-        hashtext(${lockKey})
-      )
-    `;
-    }
-
-    // ==========================================
-    // 12. TẠO PAGE REVISION
-    // ==========================================
-
-    private async createRevision(
-        tx: Prisma.TransactionClient,
-        pageId: string,
-        userId: string,
-        note: string,
-    ) {
-        await this.lockPage(tx, pageId);
-
-        const page = await tx.page.findUnique({
-            where: { id: pageId },
-            include: {
-                translations: true,
-                sections: {
-                    orderBy: { sortOrder: 'asc' },
-                    include: {
-                        template: true,
-                        translations: true,
-                    },
-                },
-            },
-        });
-
-        if (!page) {
-            throw new NotFoundException('Không tìm thấy trang');
-        }
-
-        const latestRevision = await tx.pageRevision.findFirst({
-            where: { pageId },
-            orderBy: { version: 'desc' },
-            select: { version: true },
-        });
-
-        const nextVersion = (latestRevision?.version ?? 0) + 1;
-
-        await tx.pageRevision.create({
-            data: {
-                pageId,
-                version: nextVersion,
-                note,
-                createdById: userId,
-                snapshot: {
-                    slug: page.slug,
-                    status: page.status,
-                    isHomePage: page.isHomePage,
-                    translations: page.translations,
-                    sections: page.sections,
-                } as Prisma.InputJsonValue,
-            },
-        });
     }
 }

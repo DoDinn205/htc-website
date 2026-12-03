@@ -112,9 +112,13 @@ model AuditLog {
 
 model Page {
   id           String            @id @default(uuid()) @db.Uuid
-  slug         String            @unique
   status       PublishStatus     @default(DRAFT)
   isHomePage   Boolean           @default(false)
+  // Version of PageRevision currently served by the public API. Null when never published or unpublished.
+  publishedVersion Int?
+  publishedAt      DateTime?
+  // True when the working copy differs from the published snapshot.
+  hasDraftChanges  Boolean       @default(false)
   sections     PageSection[]
   translations PageTranslation[]
   revisions    PageRevision[]
@@ -130,6 +134,7 @@ model PageTranslation {
   pageId          String   @db.Uuid
   page            Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
   locale          Locale
+  slug            String
   title           String
   metaTitle       String?
   metaDescription String?
@@ -137,6 +142,7 @@ model PageTranslation {
   updatedAt       DateTime @updatedAt
 
   @@unique([pageId, locale])
+  @@unique([locale, slug])
   @@map("page_translations")
 }
 
@@ -206,7 +212,6 @@ model PageRevision {
 
 model Project {
   id           String               @id @default(uuid()) @db.Uuid
-  slug         String               @unique
   status       PublishStatus        @default(DRAFT)
   isFeatured   Boolean              @default(false)
   sortOrder    Int                  @default(0)
@@ -228,6 +233,7 @@ model ProjectTranslation {
   projectId       String   @db.Uuid
   project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   locale          Locale
+  slug            String
   name            String
   description     String?  @db.Text
   location        String?
@@ -239,6 +245,7 @@ model ProjectTranslation {
   updatedAt       DateTime @updatedAt
 
   @@unique([projectId, locale])
+  @@unique([locale, slug])
   @@map("project_translations")
 }
 
@@ -275,7 +282,6 @@ model ProjectImage {
 
 model Service {
   id           String               @id @default(uuid()) @db.Uuid
-  slug         String               @unique
   status       PublishStatus        @default(DRAFT)
   sortOrder    Int                  @default(0)
   translations ServiceTranslation[]
@@ -292,6 +298,7 @@ model ServiceTranslation {
   serviceId   String   @db.Uuid
   service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
   locale      Locale
+  slug            String
   name        String
   summary     String?  @db.Text
   description String?  @db.Text
@@ -299,6 +306,7 @@ model ServiceTranslation {
   updatedAt   DateTime @updatedAt
 
   @@unique([serviceId, locale])
+  @@unique([locale, slug])
   @@map("service_translations")
 }
 
@@ -328,7 +336,6 @@ model Tag {
 
 model News {
   id           String            @id @default(uuid()) @db.Uuid
-  slug         String            @unique
   status       PublishStatus     @default(DRAFT)
   categoryId   String?           @db.Uuid
   category     Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -350,6 +357,7 @@ model NewsTranslation {
   newsId          String   @db.Uuid
   news            News     @relation(fields: [newsId], references: [id], onDelete: Cascade)
   locale          Locale
+  slug            String
   title           String
   excerpt         String?  @db.Text
   content         String   @db.Text
@@ -359,6 +367,7 @@ model NewsTranslation {
   updatedAt       DateTime @updatedAt
 
   @@unique([newsId, locale])
+  @@unique([locale, slug])
   @@map("news_translations")
 }
 
@@ -378,7 +387,6 @@ model NewsTag {
 
 model JobPost {
   id           String               @id @default(uuid()) @db.Uuid
-  slug         String               @unique
   status       PublishStatus        @default(DRAFT)
   expiresAt    DateTime?
   translations JobPostTranslation[]
@@ -395,6 +403,7 @@ model JobPostTranslation {
   jobPostId      String   @db.Uuid
   jobPost        JobPost  @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
   locale         Locale
+  slug            String
   title          String
   department     String?
   location       String?
@@ -404,6 +413,7 @@ model JobPostTranslation {
   updatedAt      DateTime @updatedAt
 
   @@unique([jobPostId, locale])
+  @@unique([locale, slug])
   @@map("job_post_translations")
 }
 

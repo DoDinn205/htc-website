@@ -275,18 +275,50 @@ export class SectionTemplatesService {
     private validateSchema(
         schema: CreateSectionTemplateDto['schema'],
     ) {
-        const keys = schema.fields.map((field) => field.key);
+        this.validateFields(schema.fields, 0, '');
+    }
+
+    private validateFields(
+        fields: CreateSectionTemplateDto['schema']['fields'],
+        depth: number,
+        parentKey: string,
+    ) {
+        const keys = fields.map((field) => field.key);
 
         if (new Set(keys).size !== keys.length) {
             throw new BadRequestException(
-                'Các trường trong schema không được trùng key',
+                parentKey
+                    ? `Các trường trong "${parentKey}" không được trùng key`
+                    : 'Các trường trong schema không được trùng key',
             );
         }
 
-        for (const field of schema.fields) {
+        for (const field of fields) {
+            const path = parentKey ? `${parentKey}.${field.key}` : field.key;
+
             if (field.type === 'select' && (!field.options || field.options.length === 0)) {
                 throw new BadRequestException(
-                    `Trường "${field.key}" có type select phải khai báo options`,
+                    `Trường "${path}" có type select phải khai báo options`,
+                );
+            }
+
+            if (field.type === 'list') {
+                if (depth >= 1) {
+                    throw new BadRequestException(
+                        `Trường "${path}": danh sách lồng nhau không được hỗ trợ`,
+                    );
+                }
+
+                if (!field.itemFields || field.itemFields.length === 0) {
+                    throw new BadRequestException(
+                        `Trường "${path}" có type list phải khai báo itemFields`,
+                    );
+                }
+
+                this.validateFields(field.itemFields, depth + 1, path);
+            } else if (field.itemFields || field.maxItems !== undefined) {
+                throw new BadRequestException(
+                    `Trường "${path}": itemFields và maxItems chỉ dùng cho type list`,
                 );
             }
         }
