@@ -157,3 +157,31 @@ export async function uploadImage(file: File, config: MediaConfig): Promise<Medi
     },
   });
 }
+
+export type ProjectTranslation = {
+  locale: Locale;
+  slug: string;
+  name: string;
+  description: string | null;
+  location: string | null;
+  client: string | null;
+  category: string | null;
+  metaTitle: string | null;
+  metaDescription: string | null;
+};
+
+export type ProjectListItem = {
+  id: string;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  isFeatured: boolean;
+  sortOrder: number;
+  updatedAt: string;
+  translations: ProjectTranslation[];
+  coverImage: { id: string; secureUrl: string } | null;
+};
+
+export type ProjectDetail = ProjectListItem & {
+  coverImage: { id: string; secureUrl: string; altText: string | null } | null;
+  milestones: { id: string; title: string; description: string | null; eventDate: string | null }[];
+  images: { id: string; caption: string | null; media: { id: string; secureUrl: string; altText: string | null } }[];
+};

@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react';
 import type { FieldDef } from '@/lib/admin-api';
-import { MediaLibrary, thumb } from './MediaLibrary';
+import { MediaPickerModal, thumb } from './MediaLibrary';
 
 type Value = unknown;
 export type Content = Record<string, Value>;
@@ -179,17 +179,7 @@ function ImageInput({ id, label, value, onChange }: { id: string; label: React.R
         </div>
       </div>
 
-      {open && (
-        <div className="modal" role="dialog" aria-modal="true" aria-label="Chọn ảnh" onClick={() => setOpen(false)}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <div className="head">
-              <h2>Chọn ảnh</h2>
-              <button type="button" className="btn sm" onClick={() => setOpen(false)}>Đóng</button>
-            </div>
-            <MediaLibrary onPick={(item) => { onChange(item.secureUrl); setOpen(false); }} />
-          </div>
-        </div>
-      )}
+      {open && <MediaPickerModal onClose={() => setOpen(false)} onPick={(item) => { onChange(item.secureUrl); setOpen(false); }} />}
     </div>
   );
 }

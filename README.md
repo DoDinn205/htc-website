@@ -53,7 +53,8 @@ Admin endpoints require the session cookie from `POST /auth/login` and the `SUPE
 | Page sections | `/page-sections` CRUD, order and visibility updates |
 | Section templates | `/section-templates` CRUD, status toggle |
 | Media (Cloudinary) | `GET /media/config`, `POST /media/sign`, `GET /media`, `POST /media`, `PATCH /media/:id`, `DELETE /media/:id` |
-| Public (no auth) | `GET /public/pages/home?locale=vi`, `GET /public/pages/:slug?locale=vi` (slug is looked up in that language) |
+| Projects | `GET /projects`, `GET /projects/:id`, `POST /projects`, `PUT /projects/:id` (replaces translations, milestones, gallery sent), `DELETE /projects/:id` |
+| Public (no auth) | `GET /public/pages/home?locale=vi`, `GET /public/pages/:slug?locale=vi` (slug is looked up in that language), `GET /public/projects?locale=&page=&category=&featured=`, `GET /public/projects/:slug?locale=` |
 
 ## Draft / publish model
 - Editing a page or its sections changes the **working copy** only and sets `hasDraftChanges`.
@@ -68,7 +69,7 @@ Slugs are per language and unique within a language: `/vi/gioi-thieu` and `/en/a
 - Routes: `/{vi|en}` (home), `/{vi|en}/{slug}` (CMS page). `/` redirects to `/vi` (or `/en` when the browser prefers English).
 - Server components call `API_URL` (see `.env.example`) and cache for 30 seconds; section types map to React components in `src/components/sections`.
 - Placeholder artwork lives in `apps/web/public/placeholders/` and is meant to be replaced with official HTC assets.
-- The header navigation is hard-coded in `src/lib/i18n.ts` until the Menus module exists. Links to Projects, Services, News, Careers and Contact show a 404 page until those modules are built.
+- The header navigation is hard-coded in `src/lib/i18n.ts` until the Menus module exists. Links to Services, News, Careers and Contact show a 404 page until those modules are built.
 
 ## Admin UI (`/admin`)
 - Đăng nhập tại http://localhost:3000/admin/login (tài khoản tạo bởi `db:seed`). Giao diện Sáng/Tối, lưu lựa chọn trong trình duyệt.
@@ -76,6 +77,11 @@ Slugs are per language and unique within a language: `/vi/gioi-thieu` and `/en/a
 - Trang: danh sách, tạo trang (VI/EN, slug riêng), chỉnh thông tin + SEO, sections sinh form từ `schema` của template (thêm, sửa, ẩn/hiện, xóa, đổi thứ tự), Xuất bản / Gỡ xuất bản, lịch sử phiên bản và khôi phục, Xem trước bản nháp (`/{locale}/preview/{id}`, cần đăng nhập, noindex).
 - Thư viện media (`/admin/media`) và nút "Chọn từ thư viện" ở mọi trường ảnh. Cấu hình Cloudinary xem mục bên dưới.
 - Giới hạn hiện tại: richtext là ô HTML (chưa WYSIWYG), chỉ có vai trò SUPER_ADMIN.
+
+## Projects
+- Quản lý tại `/admin/projects`: tên, slug, danh mục, địa điểm, chủ đầu tư, mô tả, SEO cho từng ngôn ngữ; ảnh bìa, thư viện ảnh (chọn từ Media), mốc thời gian (dùng chung hai ngôn ngữ), trạng thái, nổi bật, thứ tự.
+- Khác với Trang, Dự án **không có lịch sử phiên bản**: trạng thái `PUBLISHED` hiện ra website sau tối đa 30 giây, `DRAFT`/`ARCHIVED` thì không. Xóa là xóa hẳn.
+- Website: `/vi/du-an`, `/en/projects` (lọc theo danh mục, phân trang) và `/vi/du-an/{slug}`, `/en/projects/{slug}`. Một dự án chỉ hiện ở ngôn ngữ có bản dịch. Khối `project-grid` ở trang chủ tự lấy tối đa 6 dự án (ưu tiên nổi bật).
 
 ## Media (Cloudinary)
 1. Tạo tài khoản Cloudinary (gói miễn phí đủ cho giai đoạn đầu), vào Settings > API Keys.
@@ -100,4 +106,4 @@ Each section references a `SectionTemplate` whose `schema.fields` define the edi
 Never commit `.env`. Use `.env.example` as a template. Production secrets must be injected by the deployment environment.
 
 ## Status
-Backend foundation, page builder API, publish workflow, the public home/CMS page rendering and the admin UI for pages/sections are implemented. Media/Cloudinary, Projects, Services, News, Careers, Contacts, Menus and Settings are still to do. Do not publish placeholder content as official HTC information.
+Backend foundation, page builder API, publish workflow, the public home/CMS page rendering and the admin UI for pages/sections, the Media Library (Cloudinary) and Projects are implemented. Services, News, Careers, Contacts, Menus and Settings are still to do. Do not publish placeholder content as official HTC information.

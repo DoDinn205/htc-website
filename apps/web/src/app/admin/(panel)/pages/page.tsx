@@ -3,15 +3,11 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { api, type PageListItem } from '@/lib/admin-api';
+import { slugify } from '@/lib/slug';
 
 type PageResult = { items: PageListItem[] };
 
 const STATUS: Record<string, string> = { DRAFT: 'Nháp', PUBLISHED: 'Đã xuất bản', ARCHIVED: 'Lưu trữ' };
-
-function slugify(text: string) {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-}
 
 export default function PagesList() {
   const [items, setItems] = useState<PageListItem[] | null>(null);

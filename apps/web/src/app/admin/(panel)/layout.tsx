@@ -9,6 +9,7 @@ type Me = { user: { id: string; name?: string; email: string } };
 
 const NAV = [
   { href: '/admin/pages', label: 'Trang' },
+  { href: '/admin/projects', label: 'Dự án' },
   { href: '/admin/media', label: 'Thư viện media' },
 ];
 

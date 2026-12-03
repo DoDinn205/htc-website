@@ -114,3 +114,18 @@ export function MediaLibrary({ onPick }: Props) {
     </div>
   );
 }
+
+/** Hộp thoại chọn ảnh từ thư viện, dùng cho trường ảnh, ảnh bìa và gallery. */
+export function MediaPickerModal({ onPick, onClose }: { onPick: (item: MediaItem) => void; onClose: () => void }) {
+  return (
+    <div className="modal" role="dialog" aria-modal="true" aria-label="Chọn ảnh" onClick={onClose}>
+      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+        <div className="head">
+          <h2>Chọn ảnh</h2>
+          <button type="button" className="btn sm" onClick={onClose}>Đóng</button>
+        </div>
+        <MediaLibrary onPick={onPick} />
+      </div>
+    </div>
+  );
+}

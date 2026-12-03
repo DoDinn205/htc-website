@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ReactNode } from 'react';
 import type { PublicSection } from '@/lib/api';
 import type { Locale } from '@/lib/i18n';
 import { AboutIntro } from './sections/AboutIntro';
@@ -10,7 +10,10 @@ import { Stats } from './sections/Stats';
 import type { SectionProps } from './sections/types';
 
 // Khóa là `type` của section = `name` của SectionTemplate trong CMS.
-const registry: Record<string, ComponentType<SectionProps>> = {
+// Component có thể bất đồng bộ (ví dụ project-grid tự lấy dự án từ API).
+type SectionComponent = (props: SectionProps) => ReactNode | Promise<ReactNode>;
+
+const registry: Record<string, SectionComponent> = {
   hero: Hero,
   'about-intro': AboutIntro,
   stats: Stats,
