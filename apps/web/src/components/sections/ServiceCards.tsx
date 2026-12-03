@@ -3,6 +3,7 @@ import { list, text } from '@/lib/content';
 import { SectionHeading } from '@/components/SectionHeading';
 import { isExternal, localizeHref } from '@/lib/i18n';
 import type { SectionProps } from './types';
+import { optimizeImage } from '@/lib/image';
 
 export function ServiceCards({ content, locale }: SectionProps) {
   const items = list(content, 'items');
@@ -22,7 +23,7 @@ export function ServiceCards({ content, locale }: SectionProps) {
             const body = (
               <>
                 {image ? (
-                  <img className="card__image" src={image} alt="" loading="lazy" />
+                  <img className="card__image" src={optimizeImage(image, 800)} alt="" loading="lazy" />
                 ) : (
                   <span className="card__index">{String(index + 1).padStart(2, '0')}</span>
                 )}

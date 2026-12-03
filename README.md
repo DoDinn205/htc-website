@@ -52,6 +52,7 @@ Admin endpoints require the session cookie from `POST /auth/login` and the `SUPE
 | Pages | `/pages` CRUD, `GET /pages/:id/preview?locale=`, `POST /pages/:id/publish`, `POST /pages/:id/unpublish`, `GET /pages/:id/revisions`, `POST /pages/:id/revisions/:version/restore` |
 | Page sections | `/page-sections` CRUD, order and visibility updates |
 | Section templates | `/section-templates` CRUD, status toggle |
+| Media (Cloudinary) | `GET /media/config`, `POST /media/sign`, `GET /media`, `POST /media`, `PATCH /media/:id`, `DELETE /media/:id` |
 | Public (no auth) | `GET /public/pages/home?locale=vi`, `GET /public/pages/:slug?locale=vi` (slug is looked up in that language) |
 
 ## Draft / publish model
@@ -73,7 +74,15 @@ Slugs are per language and unique within a language: `/vi/gioi-thieu` and `/en/a
 - Đăng nhập tại http://localhost:3000/admin/login (tài khoản tạo bởi `db:seed`). Giao diện Sáng/Tối, lưu lựa chọn trong trình duyệt.
 - Trình duyệt gọi API qua `/backend/*` (rewrite của Next.js tới `API_URL`), nên cookie phiên cùng origin, không cần CORS. Rewrites được cố định lúc `next build`, vì vậy đặt `API_URL` trước khi build production.
 - Trang: danh sách, tạo trang (VI/EN, slug riêng), chỉnh thông tin + SEO, sections sinh form từ `schema` của template (thêm, sửa, ẩn/hiện, xóa, đổi thứ tự), Xuất bản / Gỡ xuất bản, lịch sử phiên bản và khôi phục, Xem trước bản nháp (`/{locale}/preview/{id}`, cần đăng nhập, noindex).
-- Giới hạn hiện tại: ảnh nhập bằng đường dẫn (chưa có Media Library), richtext là ô HTML (chưa WYSIWYG), chỉ có vai trò SUPER_ADMIN.
+- Thư viện media (`/admin/media`) và nút "Chọn từ thư viện" ở mọi trường ảnh. Cấu hình Cloudinary xem mục bên dưới.
+- Giới hạn hiện tại: richtext là ô HTML (chưa WYSIWYG), chỉ có vai trò SUPER_ADMIN.
+
+## Media (Cloudinary)
+1. Tạo tài khoản Cloudinary (gói miễn phí đủ cho giai đoạn đầu), vào Settings > API Keys.
+2. Điền `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (và tuỳ chọn `CLOUDINARY_FOLDER`, mặc định `htc`) vào `apps/api/.env`, rồi khởi động lại API.
+3. Luồng upload: trình duyệt xin chữ ký từ API (`POST /media/sign`), upload **thẳng lên Cloudinary** (không qua VPS), rồi gọi `POST /media` để lưu bản ghi. API secret không bao giờ gửi xuống trình duyệt.
+4. API chỉ nhận ảnh thuộc đúng tài khoản và thư mục Cloudinary của hệ thống, tối đa 10 MB, định dạng jpg/png/webp/gif/avif/svg. Ảnh đang được trang hoặc dự án sử dụng sẽ không xóa được (409).
+5. Website công khai tự thêm `f_auto,q_auto` vào URL Cloudinary để trình duyệt nhận WebP/AVIF nhẹ hơn.
 
 ## Section templates
 Each section references a `SectionTemplate` whose `schema.fields` define the editable fields. Supported types: `text`, `textarea`, `richtext`, `image`, `url`, `number`, `boolean`, `select`, `list` (repeating group with `itemFields`, one level deep). `richtext` is sanitized on the server before it is stored.

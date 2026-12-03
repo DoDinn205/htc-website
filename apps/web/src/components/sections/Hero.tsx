@@ -1,13 +1,14 @@
 import { text } from '@/lib/content';
 import { Button } from '@/components/Button';
 import type { SectionProps } from './types';
+import { optimizeImage } from '@/lib/image';
 
 export function Hero({ content, locale }: SectionProps) {
   const background = text(content, 'backgroundImage');
 
   return (
     <section className="hero">
-      {background ? <img className="hero__image" src={background} alt="" /> : null}
+      {background ? <img className="hero__image" src={optimizeImage(background, 2000)} alt="" /> : null}
       <div className="hero__shade" aria-hidden="true" />
       <div className="container hero__inner">
         {text(content, 'eyebrow') ? (

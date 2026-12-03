@@ -7,7 +7,10 @@ import { api } from '@/lib/admin-api';
 
 type Me = { user: { id: string; name?: string; email: string } };
 
-const NAV = [{ href: '/admin/pages', label: 'Trang' }];
+const NAV = [
+  { href: '/admin/pages', label: 'Trang' },
+  { href: '/admin/media', label: 'Thư viện media' },
+];
 
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

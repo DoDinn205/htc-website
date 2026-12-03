@@ -104,3 +104,56 @@ export type RevisionList = {
     isPublished: boolean;
   }[];
 };
+
+export type MediaItem = {
+  id: string;
+  secureUrl: string;
+  fileName: string | null;
+  altText: string | null;
+  width: number | null;
+  height: number | null;
+  size: number | null;
+  format: string | null;
+  createdAt: string;
+};
+
+export type MediaConfig = { enabled: boolean; cloudName: string | null; maxBytes: number; allowedFormats: string[] };
+
+type Signature = {
+  apiKey: string; uploadUrl: string; timestamp: number; folder: string; allowed_formats: string; signature: string;
+};
+
+/** Upload thẳng lên Cloudinary bằng chữ ký do API cấp, rồi đăng ký bản ghi vào thư viện. */
+export async function uploadImage(file: File, config: MediaConfig): Promise<MediaItem> {
+  if (file.size > config.maxBytes) throw new Error(`Ảnh vượt quá ${Math.round(config.maxBytes / 1048576)} MB`);
+
+  const sign = await api<Signature>('/media/sign', { method: 'POST' });
+
+  const form = new FormData();
+  form.append('file', file);
+  form.append('api_key', sign.apiKey);
+  form.append('timestamp', String(sign.timestamp));
+  form.append('folder', sign.folder);
+  form.append('allowed_formats', sign.allowed_formats);
+  form.append('signature', sign.signature);
+
+  const response = await fetch(sign.uploadUrl, { method: 'POST', body: form });
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok || !result?.public_id) {
+    throw new Error(result?.error?.message ?? 'Upload lên Cloudinary thất bại');
+  }
+
+  return api<MediaItem>('/media', {
+    method: 'POST',
+    body: {
+      publicId: result.public_id,
+      secureUrl: result.secure_url,
+      fileName: file.name.slice(0, 255),
+      format: result.format,
+      width: result.width,
+      height: result.height,
+      size: result.bytes,
+    },
+  });
+}

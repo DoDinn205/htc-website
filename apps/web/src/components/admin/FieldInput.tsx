@@ -1,7 +1,8 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { FieldDef } from '@/lib/admin-api';
+import { MediaLibrary, thumb } from './MediaLibrary';
 
 type Value = unknown;
 export type Content = Record<string, Value>;
@@ -92,16 +93,14 @@ export function FieldInput({ field, value, onChange }: Props) {
       );
 
     case 'image':
+      return <ImageInput id={id} label={label} value={(value as string) ?? ''} onChange={onChange} />;
+
     case 'url':
       return (
         <div className="field">
           {label}
           <input id={id} type="text" inputMode="url" value={(value as string) ?? ''}
-            placeholder={field.type === 'image' ? '/placeholders/hero.svg hoặc https://…' : '/vi/du-an hoặc https://…'}
-            onChange={(e) => onChange(e.target.value)} />
-          {field.type === 'image' && (
-            <span className="hint">Tạm thời nhập đường dẫn ảnh. Thư viện Media (Cloudinary) sẽ thay thế ở bước sau.</span>
-          )}
+            placeholder="/vi/du-an hoặc https://…" onChange={(e) => onChange(e.target.value)} />
         </div>
       );
 
@@ -155,6 +154,42 @@ function ListInput({ field, value, onChange }: Props) {
           + Thêm mục
         </button>
       </div>
+    </div>
+  );
+}
+
+function ImageInput({ id, label, value, onChange }: { id: string; label: React.ReactNode; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="field">
+      {label}
+      <div className="row" style={{ alignItems: 'start' }}>
+        {value && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="thumb-preview" src={thumb(value)} alt="" />
+        )}
+        <div className="stack" style={{ flex: 1, minWidth: 200, gap: 8 }}>
+          <input id={id} type="text" inputMode="url" value={value} placeholder="Chọn từ thư viện hoặc nhập đường dẫn ảnh"
+            onChange={(e) => onChange(e.target.value)} />
+          <span className="row" style={{ gap: 6 }}>
+            <button type="button" className="btn sm" onClick={() => setOpen(true)}>Chọn từ thư viện</button>
+            {value && <button type="button" className="btn sm danger" onClick={() => onChange('')}>Bỏ ảnh</button>}
+          </span>
+        </div>
+      </div>
+
+      {open && (
+        <div className="modal" role="dialog" aria-modal="true" aria-label="Chọn ảnh" onClick={() => setOpen(false)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="head">
+              <h2>Chọn ảnh</h2>
+              <button type="button" className="btn sm" onClick={() => setOpen(false)}>Đóng</button>
+            </div>
+            <MediaLibrary onPick={(item) => { onChange(item.secureUrl); setOpen(false); }} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { list, text } from '@/lib/content';
 import { Button } from '@/components/Button';
 import { SectionHeading } from '@/components/SectionHeading';
 import type { SectionProps } from './types';
+import { optimizeImage } from '@/lib/image';
 
 export function AboutIntro({ content, locale }: SectionProps) {
   const image = text(content, 'image');
@@ -34,7 +35,7 @@ export function AboutIntro({ content, locale }: SectionProps) {
         </div>
         {image ? (
           <div className="about__media">
-            <img src={image} alt="" loading="lazy" />
+            <img src={optimizeImage(image, 1000)} alt="" loading="lazy" />
           </div>
         ) : null}
       </div>

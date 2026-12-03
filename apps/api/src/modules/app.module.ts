@@ -8,6 +8,7 @@ import { PagesModule } from './pages/pages.module';
 import { SectionTemplatesModule } from './section-templates/section-templates.module';
 import { PageSectionsModule } from './page-sections/page-sections.module';
 import { PublicModule } from './public/public.module';
+import { MediaModule } from './media/media.module';
 
 @Controller('health')
 class HealthController {
@@ -33,6 +34,7 @@ class HealthController {
     SectionTemplatesModule,
     PageSectionsModule,
     PublicModule,
+    MediaModule,
   ],
   controllers: [HealthController],
 })
