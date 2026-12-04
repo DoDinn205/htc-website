@@ -98,19 +98,19 @@ export const careersUi: Record<Locale, {
 
 export const contactUi: Record<Locale, {
   title: string; intro: string; fullName: string; email: string; phone: string; subject: string; message: string;
-  send: string; sending: string; success: string; errorGeneric: string; tooMany: string; optional: string;
+  address: string; hours: string; send: string; sending: string; success: string; errorGeneric: string; tooMany: string; optional: string;
 }> = {
   vi: {
     title: 'Liên hệ', intro: 'Gửi thông tin cho HTC, chúng tôi sẽ phản hồi trong thời gian sớm nhất.',
     fullName: 'Họ và tên', email: 'Email', phone: 'Số điện thoại', subject: 'Chủ đề', message: 'Nội dung',
-    send: 'Gửi liên hệ', sending: 'Đang gửi…', success: 'Cảm ơn bạn. HTC đã nhận được thông tin và sẽ phản hồi sớm.',
+    address: 'Địa chỉ', hours: 'Giờ làm việc', send: 'Gửi liên hệ', sending: 'Đang gửi…', success: 'Cảm ơn bạn. HTC đã nhận được thông tin và sẽ phản hồi sớm.',
     errorGeneric: 'Không gửi được. Vui lòng kiểm tra thông tin và thử lại.',
     tooMany: 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.', optional: '(không bắt buộc)',
   },
   en: {
     title: 'Contact', intro: 'Send us a message and HTC will get back to you as soon as possible.',
     fullName: 'Full name', email: 'Email', phone: 'Phone', subject: 'Subject', message: 'Message',
-    send: 'Send message', sending: 'Sending…', success: 'Thank you. HTC has received your message and will reply soon.',
+    address: 'Address', hours: 'Working hours', send: 'Send message', sending: 'Sending…', success: 'Thank you. HTC has received your message and will reply soon.',
     errorGeneric: 'Could not send. Please check your details and try again.',
     tooMany: 'Too many requests. Please try again later.', optional: '(optional)',
   },

@@ -56,7 +56,8 @@ Admin endpoints require the session cookie from `POST /auth/login` and the `SUPE
 | Projects | `GET /projects`, `GET /projects/:id`, `POST /projects`, `PUT /projects/:id` (replaces translations, milestones, gallery sent), `DELETE /projects/:id` |
 | Services / News / Jobs | `GET/POST /services`, `/news`, `/jobs` (+ `GET/PUT/DELETE /…/:id`; PUT replaces the translations sent) |
 | Contact inbox | `GET /inquiries`, `PATCH /inquiries/:id` (status, note), `DELETE /inquiries/:id` |
-| Public (no auth) | `GET /public/pages/home?locale=vi`, `GET /public/pages/:slug?locale=vi` (slug is looked up in that language), `GET /public/projects?locale=&page=&category=&featured=`, `GET /public/projects/:slug?locale=`, `GET /public/services[/:slug]`, `GET /public/news[/:slug]`, `GET /public/jobs[/:slug]`, `POST /public/contact` |
+| Settings / Menus | `GET/PUT /settings` (groups general, contact, social, branding), `GET/PUT /menus/header|footer` (replaces all items) |
+| Public (no auth) | `GET /public/pages/home?locale=vi`, `GET /public/pages/:slug?locale=vi` (slug is looked up in that language), `GET /public/projects?locale=&page=&category=&featured=`, `GET /public/projects/:slug?locale=`, `GET /public/services[/:slug]`, `GET /public/news[/:slug]`, `GET /public/jobs[/:slug]`, `POST /public/contact`, `GET /public/site?locale=` (settings + menus) |
 
 ## Draft / publish model
 - Editing a page or its sections changes the **working copy** only and sets `hasDraftChanges`.
@@ -71,7 +72,7 @@ Slugs are per language and unique within a language: `/vi/gioi-thieu` and `/en/a
 - Routes: `/{vi|en}` (home), `/{vi|en}/{slug}` (CMS page). `/` redirects to `/vi` (or `/en` when the browser prefers English).
 - Server components call `API_URL` (see `.env.example`) and cache for 30 seconds; section types map to React components in `src/components/sections`.
 - Placeholder artwork lives in `apps/web/public/placeholders/` and is meant to be replaced with official HTC assets.
-- The header navigation is hard-coded in `src/lib/i18n.ts` until the Menus module exists. All menu links (Projects, Services, News, Careers, Contact) now have pages; the menu itself is still hard-coded.
+- The header navigation is hard-coded in `src/lib/i18n.ts` until the Menus module exists. All menu links (Projects, Services, News, Careers, Contact) now have pages; menus are now editable in the admin (default menu used as fallback).
 
 ## Admin UI (`/admin`)
 - Đăng nhập tại http://localhost:3000/admin/login (tài khoản tạo bởi `db:seed`). Giao diện Sáng/Tối, lưu lựa chọn trong trình duyệt.
@@ -90,6 +91,11 @@ Slugs are per language and unique within a language: `/vi/gioi-thieu` and `/en/a
 - Tin tức: có ảnh bìa, ngày đăng; đặt ngày tương lai để hẹn giờ hiển thị. Tuyển dụng: chỉ đăng tin (không nhận CV trực tuyến), có hạn nộp, quá hạn tự ẩn.
 - Website: `/vi/dich-vu`, `/en/services`, `/vi/tin-tuc`, `/en/news`, `/vi/tuyen-dung`, `/en/careers` (danh sách + chi tiết, hreflang theo slug từng ngôn ngữ) và trang Liên hệ `/vi/lien-he`, `/en/contact` (form gửi qua `/backend/public/contact`).
 - Liên hệ: `POST /public/contact` có ô ẩn chống bot (honeypot) và giới hạn 5 lần/giờ/IP (bộ nhớ tiến trình API). Đặt `TRUST_PROXY_HOPS` bằng số lớp proxy phía trước API (mặc định 1) để lấy đúng IP. Yêu cầu được lưu vào hộp thư `/admin/inquiries`; chưa gửi email thông báo (cần chọn dịch vụ SMTP).
+
+## Menus & Settings
+- `/admin/settings`: tên công ty, khẩu hiệu, ghi chú chân trang (VI/EN), địa chỉ, giờ làm việc, điện thoại, hotline, email, mạng xã hội, logo (chọn từ Media). Mỗi nhóm lưu thay thế cả nhóm.
+- `/admin/menus`: menu đầu trang và chân trang, sửa riêng từng ngôn ngữ (tên, liên kết, ẩn/hiện, thứ tự), tối đa 12 mục mỗi ngôn ngữ, một cấp. Liên kết nội bộ viết dạng `/du-an` (tự thêm `/vi` hoặc `/en`); chấp nhận `http(s)://`, `mailto:`, `tel:`, `#neo`; từ chối `javascript:` và `//`.
+- Website lấy cả hai qua `GET /public/site` (cache 30 giây). Chưa có dữ liệu hoặc API lỗi thì dùng menu mặc định trong `lib/i18n.ts` và giao diện mặc định (chữ "HTC.").
 
 ## Media (Cloudinary)
 1. Tạo tài khoản Cloudinary (gói miễn phí đủ cho giai đoạn đầu), vào Settings > API Keys.
@@ -114,4 +120,4 @@ Each section references a `SectionTemplate` whose `schema.fields` define the edi
 Never commit `.env`. Use `.env.example` as a template. Production secrets must be injected by the deployment environment.
 
 ## Status
-Backend foundation, page builder API, publish workflow, the public home/CMS page rendering and the admin UI for pages/sections, the Media Library (Cloudinary) and Projects are implemented. Services, News, Careers and Contact are implemented too. Menus, Settings, roles/permissions, SEO files (sitemap/robots), production Docker setup and tests are still to do. Do not publish placeholder content as official HTC information.
+Backend foundation, page builder API, publish workflow, the public home/CMS page rendering and the admin UI for pages/sections, the Media Library (Cloudinary) and Projects are implemented. Services, News, Careers and Contact are implemented too. Menus and Settings are implemented. Roles/permissions, SEO files (sitemap/robots), production Docker setup and tests are still to do. Do not publish placeholder content as official HTC information.

@@ -14,6 +14,8 @@ import { ServicesModule } from './services/services.module';
 import { NewsModule } from './news/news.module';
 import { JobsModule } from './jobs/jobs.module';
 import { InquiriesModule } from './inquiries/inquiries.module';
+import { SettingsModule } from './settings/settings.module';
+import { MenusModule } from './menus/menus.module';
 
 @Controller('health')
 class HealthController {
@@ -45,6 +47,8 @@ class HealthController {
     NewsModule,
     JobsModule,
     InquiriesModule,
+    SettingsModule,
+    MenusModule,
   ],
   controllers: [HealthController],
 })

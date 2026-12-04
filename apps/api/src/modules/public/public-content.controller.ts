@@ -4,11 +4,21 @@ import { ContactDto } from './dto/contact.dto';
 import { PublicPageQueryDto } from './dto/public-page-query.dto';
 import { PublicListQueryDto } from './dto/public-content-query.dto';
 import { PublicContentService } from './public-content.service';
+import { PublicSiteService } from './public-site.service';
 
 // Không yêu cầu đăng nhập. Chỉ trả về nội dung đã xuất bản.
 @Controller('public')
 export class PublicContentController {
-    constructor(private readonly service: PublicContentService) { }
+    constructor(
+        private readonly service: PublicContentService,
+        private readonly site: PublicSiteService,
+    ) { }
+
+    // GET /api/v1/public/site?locale=vi (cài đặt chung và menu)
+    @Get('site')
+    getSite(@Query() query: PublicPageQueryDto) {
+        return this.site.getSite(query.locale ?? 'vi');
+    }
 
     @Get('services')
     services(@Query() query: PublicPageQueryDto) {

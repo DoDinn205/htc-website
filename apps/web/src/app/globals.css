@@ -794,3 +794,15 @@ ul {
 @media (max-width: 640px) {
   .form-row { grid-template-columns: 1fr; }
 }
+
+/* ---------- Site chrome (logo, footer info) & contact info ---------- */
+
+.logo__image { display: block; height: 40px; width: auto; max-width: 220px; object-fit: contain; }
+.site-footer__info { display: grid; gap: 10px; max-width: 460px; }
+.site-footer__tagline { margin: 0; color: #d7dee6; }
+.site-footer .site-footer__contact { display: grid; gap: 4px; padding: 0; margin: 0; list-style: none; }
+.site-footer .site-footer__social { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin: 0; list-style: none; }
+.contact-info { list-style: none; margin: 0 0 36px; padding: 24px; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); display: grid; gap: 14px; max-width: 720px; }
+.contact-info strong { display: block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--bronze-dark); }
+.contact-info a { text-decoration: underline; text-underline-offset: 3px; }
+.site-footer__name { margin: 0; font-family: var(--font-display), sans-serif; font-weight: 700; font-size: 20px; color: var(--white); }

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ContactView } from '@/components/ContentViews';
 import { contactUi } from '@/lib/content-api';
+import { getSite } from '@/lib/site';
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -25,5 +26,5 @@ export default async function ContactPage({ params }: Props) {
 
   if (locale !== LOCALE) notFound();
 
-  return <ContactView locale={LOCALE} />;
+  return <ContactView locale={LOCALE} site={await getSite(LOCALE)} />;
 }

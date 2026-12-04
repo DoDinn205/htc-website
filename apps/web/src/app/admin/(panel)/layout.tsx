@@ -15,6 +15,8 @@ const NAV = [
   { href: '/admin/jobs', label: 'Tuyển dụng' },
   { href: '/admin/inquiries', label: 'Liên hệ' },
   { href: '/admin/media', label: 'Thư viện media' },
+  { href: '/admin/menus', label: 'Menu' },
+  { href: '/admin/settings', label: 'Cài đặt' },
 ];
 
 export default function PanelLayout({ children }: { children: React.ReactNode }) {

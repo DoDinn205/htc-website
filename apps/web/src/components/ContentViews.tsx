@@ -9,6 +9,7 @@ import {
 } from '@/lib/content-api';
 import type { Locale } from '@/lib/i18n';
 import { optimizeImage } from '@/lib/image';
+import { pick, type Site } from '@/lib/site';
 
 function Shell({ locale, switchPaths, children }: { locale: Locale; switchPaths: Partial<Record<Locale, string>>; children: React.ReactNode }) {
   return (
@@ -209,8 +210,11 @@ export function JobDetailView({ job, locale }: { job: JobDetail; locale: Locale 
 }
 
 // ---------------- Liên hệ ----------------
-export function ContactView({ locale }: { locale: Locale }) {
+export function ContactView({ locale, site }: { locale: Locale; site?: Site }) {
   const ui = contactUi[locale];
+  const contact = site?.settings.contact ?? {};
+  const address = pick(contact.address, locale);
+  const hours = pick(contact.workingHours, locale);
 
   return (
     <Shell locale={locale} switchPaths={listSwitch('contact')}>
@@ -220,6 +224,15 @@ export function ContactView({ locale }: { locale: Locale }) {
             <h1 className="page-title">{ui.title}</h1>
             <p className="section-heading__subtitle">{ui.intro}</p>
           </header>
+          {address || hours || contact.phone || contact.hotline || contact.email ? (
+            <ul className="contact-info">
+              {address ? <li><strong>{ui.address}</strong>{address}</li> : null}
+              {hours ? <li><strong>{ui.hours}</strong>{hours}</li> : null}
+              {contact.phone ? <li><strong>{ui.phone}</strong><a href={`tel:${contact.phone.replace(/[^0-9+]/g, '')}`}>{contact.phone}</a></li> : null}
+              {contact.hotline ? <li><strong>Hotline</strong><a href={`tel:${contact.hotline.replace(/[^0-9+]/g, '')}`}>{contact.hotline}</a></li> : null}
+              {contact.email ? <li><strong>{ui.email}</strong><a href={`mailto:${contact.email}`}>{contact.email}</a></li> : null}
+            </ul>
+          ) : null}
           <ContactForm locale={locale} />
         </div>
       </section>
