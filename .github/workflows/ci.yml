@@ -29,3 +29,20 @@ jobs:
 
       - name: Build Web
         run: pnpm --filter @htc/web build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build API image
+        run: docker build -f infra/docker/api.Dockerfile --target api -t htc-api .
+
+      - name: Build migrate image
+        run: docker build -f infra/docker/api.Dockerfile --target migrate -t htc-migrate .
+
+      - name: Build Web image
+        run: docker build -f infra/docker/web.Dockerfile --build-arg NEXT_PUBLIC_SITE_URL=https://example.com -t htc-web .
+
+      - name: Validate production compose file
+        run: DOMAIN=example.com DATABASE_PASSWORD=ci docker compose -f docker-compose.prod.yml config -q

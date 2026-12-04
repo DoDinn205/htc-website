@@ -1,0 +1,118 @@
+# Production trên một VPS:  docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+name: htc
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-htc_cms}
+      POSTGRES_USER: ${DATABASE_USER:-htc_app}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Đặt DATABASE_PASSWORD trong .env.prod}
+    # Không publish cổng 5432: chỉ các container trong mạng nội bộ mới truy cập được.
+    volumes:
+      - htc_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-htc_app} -d ${DATABASE_NAME:-htc_cms}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Chạy một lần mỗi lần `up`: áp dụng migration rồi thoát.
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+      target: migrate
+    restart: "no"
+    logging: *logging
+    environment:
+      DATABASE_URL: postgresql://${DATABASE_USER:-htc_app}:${DATABASE_PASSWORD}@db:5432/${DATABASE_NAME:-htc_cms}
+      # Chỉ dùng khi chạy seed tạo Super Admin lần đầu (xem infra/README.md)
+      ADMIN_NAME: ${ADMIN_NAME:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+      target: api
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      API_PREFIX: api/v1
+      CORS_ORIGINS: https://${DOMAIN:?Đặt DOMAIN trong .env.prod}
+      # Chuỗi proxy: Caddy → web (rewrite /backend) → API, nên cần tin 2 lớp để lấy đúng IP khách.
+      TRUST_PROXY_HOPS: 2
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      CLOUDINARY_FOLDER: ${CLOUDINARY_FOLDER:-htc}
+      DATABASE_URL: postgresql://${DATABASE_USER:-htc_app}:${DATABASE_PASSWORD}@db:5432/${DATABASE_NAME:-htc_cms}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
+        API_URL: http://api:4000/api/v1
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      API_URL: http://api:4000/api/v1
+      NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  htc_pgdata:
+  caddy_data:
+  caddy_config:

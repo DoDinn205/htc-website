@@ -1,0 +1,18 @@
+# Caddy tự xin và gia hạn chứng chỉ HTTPS (Let's Encrypt) cho {$DOMAIN}.
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	@admin path /admin /admin/*
+	header @admin X-Robots-Tag "noindex, nofollow"
+
+	# Web (Next.js) lo cả /backend/* → API, nên API không cần mở ra ngoài.
+	reverse_proxy web:3000
+}
