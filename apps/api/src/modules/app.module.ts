@@ -10,6 +10,10 @@ import { PageSectionsModule } from './page-sections/page-sections.module';
 import { PublicModule } from './public/public.module';
 import { MediaModule } from './media/media.module';
 import { ProjectsModule } from './projects/projects.module';
+import { ServicesModule } from './services/services.module';
+import { NewsModule } from './news/news.module';
+import { JobsModule } from './jobs/jobs.module';
+import { InquiriesModule } from './inquiries/inquiries.module';
 
 @Controller('health')
 class HealthController {
@@ -37,6 +41,10 @@ class HealthController {
     PublicModule,
     MediaModule,
     ProjectsModule,
+    ServicesModule,
+    NewsModule,
+    JobsModule,
+    InquiriesModule,
   ],
   controllers: [HealthController],
 })

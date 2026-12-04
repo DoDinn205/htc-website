@@ -54,7 +54,9 @@ Admin endpoints require the session cookie from `POST /auth/login` and the `SUPE
 | Section templates | `/section-templates` CRUD, status toggle |
 | Media (Cloudinary) | `GET /media/config`, `POST /media/sign`, `GET /media`, `POST /media`, `PATCH /media/:id`, `DELETE /media/:id` |
 | Projects | `GET /projects`, `GET /projects/:id`, `POST /projects`, `PUT /projects/:id` (replaces translations, milestones, gallery sent), `DELETE /projects/:id` |
-| Public (no auth) | `GET /public/pages/home?locale=vi`, `GET /public/pages/:slug?locale=vi` (slug is looked up in that language), `GET /public/projects?locale=&page=&category=&featured=`, `GET /public/projects/:slug?locale=` |
+| Services / News / Jobs | `GET/POST /services`, `/news`, `/jobs` (+ `GET/PUT/DELETE /…/:id`; PUT replaces the translations sent) |
+| Contact inbox | `GET /inquiries`, `PATCH /inquiries/:id` (status, note), `DELETE /inquiries/:id` |
+| Public (no auth) | `GET /public/pages/home?locale=vi`, `GET /public/pages/:slug?locale=vi` (slug is looked up in that language), `GET /public/projects?locale=&page=&category=&featured=`, `GET /public/projects/:slug?locale=`, `GET /public/services[/:slug]`, `GET /public/news[/:slug]`, `GET /public/jobs[/:slug]`, `POST /public/contact` |
 
 ## Draft / publish model
 - Editing a page or its sections changes the **working copy** only and sets `hasDraftChanges`.
@@ -82,6 +84,12 @@ Slugs are per language and unique within a language: `/vi/gioi-thieu` and `/en/a
 - Quản lý tại `/admin/projects`: tên, slug, danh mục, địa điểm, chủ đầu tư, mô tả, SEO cho từng ngôn ngữ; ảnh bìa, thư viện ảnh (chọn từ Media), mốc thời gian (dùng chung hai ngôn ngữ), trạng thái, nổi bật, thứ tự.
 - Khác với Trang, Dự án **không có lịch sử phiên bản**: trạng thái `PUBLISHED` hiện ra website sau tối đa 30 giây, `DRAFT`/`ARCHIVED` thì không. Xóa là xóa hẳn.
 - Website: `/vi/du-an`, `/en/projects` (lọc theo danh mục, phân trang) và `/vi/du-an/{slug}`, `/en/projects/{slug}`. Một dự án chỉ hiện ở ngôn ngữ có bản dịch. Khối `project-grid` ở trang chủ tự lấy tối đa 6 dự án (ưu tiên nổi bật).
+
+## Services, News, Jobs, Contact
+- Admin: `/admin/services`, `/admin/news`, `/admin/jobs`, `/admin/inquiries`. Services/News/Jobs dùng chung một form cấu hình (`components/admin/ContentEditor.tsx`): tab VI/EN, slug riêng từng ngôn ngữ, trạng thái Nháp/Đã xuất bản/Lưu trữ. Nội dung HTML của Tin tức và Tuyển dụng được lọc bằng allow-list ở server trước khi lưu.
+- Tin tức: có ảnh bìa, ngày đăng; đặt ngày tương lai để hẹn giờ hiển thị. Tuyển dụng: chỉ đăng tin (không nhận CV trực tuyến), có hạn nộp, quá hạn tự ẩn.
+- Website: `/vi/dich-vu`, `/en/services`, `/vi/tin-tuc`, `/en/news` (danh sách + chi tiết, hreflang theo slug từng ngôn ngữ).
+- Liên hệ: `POST /public/contact` có ô ẩn chống bot (honeypot) và giới hạn 5 lần/giờ/IP (bộ nhớ tiến trình API). Đặt `TRUST_PROXY_HOPS` bằng số lớp proxy phía trước API (mặc định 1) để lấy đúng IP. Yêu cầu được lưu vào hộp thư `/admin/inquiries`; chưa gửi email thông báo (cần chọn dịch vụ SMTP).
 
 ## Media (Cloudinary)
 1. Tạo tài khoản Cloudinary (gói miễn phí đủ cho giai đoạn đầu), vào Settings > API Keys.

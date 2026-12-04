@@ -1,0 +1,272 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { LOCALES, api, type Locale } from '@/lib/admin-api';
+import { slugify } from '@/lib/slug';
+import { MediaPickerModal, thumb } from './MediaLibrary';
+
+// Form soạn thảo dùng chung cho Dịch vụ, Tin tức, Tuyển dụng: trường theo ngôn ngữ (tab VI/EN)
+// và trường dùng chung (cột bên phải) được khai báo bằng cấu hình.
+export type LocaleField = {
+  key: string;
+  label: string;
+  kind: 'text' | 'area' | 'rich' | 'slug';
+  hint?: string;
+  required?: boolean;
+  /** Các trường nhỏ xếp cùng một hàng */
+  inline?: boolean;
+};
+
+export type SharedField = {
+  key: string; // khóa trong dữ liệu trả về; ảnh dùng `coverImage` và gửi lên `coverImageId`
+  label: string;
+  kind: 'status' | 'number' | 'datetime' | 'image';
+  hint?: string;
+};
+
+export type EditorConfig = {
+  endpoint: string;
+  listHref: string;
+  backLabel: string;
+  newTitle: string;
+  titleKey: string; // trường dùng làm tên hiển thị và nguồn sinh slug
+  localeFields: LocaleField[];
+  sharedFields: SharedField[];
+  deleteConfirm: string;
+};
+
+type Data = {
+  status: string;
+  translations: ({ locale: Locale } & Record<string, unknown>)[];
+  [key: string]: unknown;
+};
+type Shared = Record<string, unknown>;
+
+const toLocalInput = (iso: unknown) => {
+  if (typeof iso !== 'string' || !iso) return '';
+  const date = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+export function ContentEditor({ config }: { config: EditorConfig }) {
+  const { id } = useParams<{ id: string }>();
+  const isNew = id === 'new';
+  const emptyTr = Object.fromEntries(config.localeFields.map((f) => [f.key, ''])) as Record<string, string>;
+
+  const [loaded, setLoaded] = useState(isNew);
+  const [locale, setLocale] = useState<Locale>('vi');
+  const [tr, setTr] = useState<Record<Locale, Record<string, string>>>({ vi: emptyTr, en: emptyTr });
+  const [slugTouched, setSlugTouched] = useState<Record<Locale, boolean>>({ vi: false, en: false });
+  const [shared, setShared] = useState<Shared>({ status: 'DRAFT' });
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [toast, setToast] = useState<{ kind: 'err' | 'okay'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (isNew) return;
+    api<Data>(`${config.endpoint}/${id}`).then((data) => {
+      const pick = (l: Locale) => {
+        const t = data.translations.find((x) => x.locale === l);
+        return Object.fromEntries(config.localeFields.map((f) => [f.key, t && typeof t[f.key] === 'string' ? (t[f.key] as string) : ''])) as Record<string, string>;
+      };
+      setTr({ vi: pick('vi'), en: pick('en') });
+      setSlugTouched({ vi: true, en: true });
+
+      const next: Shared = {};
+      for (const f of config.sharedFields) {
+        if (f.kind === 'datetime') next[f.key] = toLocalInput(data[f.key]);
+        else if (f.kind === 'image') {
+          const cover = data[f.key] as { id: string; secureUrl: string } | null;
+          next[f.key] = cover ? { id: cover.id, url: cover.secureUrl } : null;
+        } else next[f.key] = data[f.key] ?? (f.kind === 'number' ? 0 : '');
+      }
+      setShared(next);
+      setLoaded(true);
+    }).catch((e) => setToast({ kind: 'err', text: e.message }));
+  }, [id, isNew, config]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty]);
+
+  const setField = (field: LocaleField, value: string) => {
+    setTr((current) => {
+      const next = { ...current[locale], [field.key]: value };
+      if (field.key === config.titleKey && !slugTouched[locale]) {
+        const slugField = config.localeFields.find((f) => f.kind === 'slug');
+        if (slugField) next[slugField.key] = slugify(value);
+      }
+      return { ...current, [locale]: next };
+    });
+    if (field.kind === 'slug') setSlugTouched((s) => ({ ...s, [locale]: true }));
+    setDirty(true);
+  };
+
+  const setShare = (key: string, value: unknown) => { setShared((s) => ({ ...s, [key]: value })); setDirty(true); };
+
+  async function save() {
+    setBusy(true);
+    setToast(null);
+
+    try {
+      const translations = LOCALES.filter((l) => l === 'vi' || Object.values(tr[l]).some((v: string) => v.trim())).map((l) => ({ locale: l, ...tr[l] }));
+
+      const body: Record<string, unknown> = { translations };
+      for (const f of config.sharedFields) {
+        const value = shared[f.key];
+        if (f.kind === 'image') body[`${f.key}Id`] = (value as { id: string } | null)?.id ?? null;
+        else if (f.kind === 'datetime') body[f.key] = value ? new Date(value as string).toISOString() : null;
+        else if (f.kind === 'number') body[f.key] = Number(value) || 0;
+        else body[f.key] = value;
+      }
+
+      if (isNew) {
+        const created = await api<{ id: string }>(config.endpoint, { method: 'POST', body });
+        setDirty(false);
+        window.location.href = `${config.listHref}/${created.id}`;
+        return;
+      }
+
+      await api(`${config.endpoint}/${id}`, { method: 'PUT', body });
+      setDirty(false);
+      setToast({ kind: 'okay', text: 'Đã lưu' });
+      setTimeout(() => setToast(null), 3500);
+    } catch (e) {
+      setToast({ kind: 'err', text: e instanceof Error ? e.message : 'Không lưu được' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!confirm(config.deleteConfirm)) return;
+    try {
+      await api(`${config.endpoint}/${id}`, { method: 'DELETE' });
+      setDirty(false);
+      window.location.href = config.listHref;
+    } catch (e) {
+      setToast({ kind: 'err', text: e instanceof Error ? e.message : 'Không xóa được' });
+    }
+  }
+
+  if (!loaded) return <p className="muted">{toast ? toast.text : 'Đang tải…'}</p>;
+
+  const heading = tr.vi[config.titleKey] || tr.en[config.titleKey] || config.newTitle;
+  const slugKey = config.localeFields.find((f) => f.kind === 'slug')?.key;
+  const imageField = config.sharedFields.find((f) => f.kind === 'image');
+  const imageValue = imageField ? (shared[imageField.key] as { id: string; url: string } | null) : null;
+
+  const renderField = (f: LocaleField) => {
+    const id = `f-${f.key}`;
+    const value = tr[locale][f.key] ?? '';
+    const label = <label htmlFor={id}>{f.kind === 'slug' ? `${f.label} (${locale.toUpperCase()})` : f.label}{f.required && locale === 'vi' ? <span className="req"> *</span> : null}</label>;
+
+    if (f.kind === 'area' || f.kind === 'rich') {
+      return (
+        <div className="field" key={f.key}>
+          {label}
+          <textarea id={id} className={f.kind === 'rich' ? 'rich' : undefined} style={{ minHeight: f.kind === 'rich' ? 260 : 100 }} value={value} onChange={(e) => setField(f, e.target.value)} />
+          {f.kind === 'rich' && <span className="hint">Nhập HTML đơn giản: &lt;p&gt;, &lt;h2&gt;, &lt;strong&gt;, &lt;em&gt;, &lt;ul&gt;&lt;li&gt;, &lt;a href&gt;, &lt;img src&gt;. Mã không an toàn sẽ bị server loại bỏ khi lưu.</span>}
+          {f.hint && <span className="hint">{f.hint}</span>}
+        </div>
+      );
+    }
+
+    return (
+      <div className="field" key={f.key} style={f.inline ? { flex: 1, minWidth: 200 } : undefined}>
+        {label}
+        <input id={id} type="text" value={value} onChange={(e) => setField(f, e.target.value)} />
+        {f.hint && <span className="hint">{f.hint}</span>}
+      </div>
+    );
+  };
+
+  // Các trường inline liền nhau được gom vào một hàng
+  const rows: (LocaleField | LocaleField[])[] = [];
+  for (const f of config.localeFields) {
+    const last = rows[rows.length - 1];
+    if (f.inline && Array.isArray(last)) last.push(f);
+    else rows.push(f.inline ? [f] : f);
+  }
+
+  return (
+    <>
+      <div className="head">
+        <div>
+          <Link href={config.listHref} className="muted">{config.backLabel}</Link>
+          <h1 style={{ marginTop: 4 }}>{heading}</h1>
+        </div>
+        <div className="row">
+          <div className="tabs" role="tablist" aria-label="Ngôn ngữ">
+            {LOCALES.map((l) => <button key={l} role="tab" aria-selected={locale === l} onClick={() => setLocale(l)}>{l.toUpperCase()}</button>)}
+          </div>
+          <button className="btn primary" disabled={busy || (!dirty && !isNew)} onClick={save}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+        </div>
+      </div>
+
+      <div className="editor">
+        <section className="card pad stack">
+          <h2>Nội dung ({locale.toUpperCase()})</h2>
+          {locale === 'en' && <div className="hint">Để trống toàn bộ nếu chưa có bản tiếng Anh; nội dung sẽ không hiện ở website tiếng Anh.</div>}
+          {rows.map((row, index) => Array.isArray(row)
+            ? <div className="row" style={{ alignItems: 'start' }} key={index}>{row.map(renderField)}</div>
+            : renderField(row))}
+          {slugKey && <span className="hint">Slug riêng cho từng ngôn ngữ và có hiệu lực ngay khi nội dung đã xuất bản.</span>}
+        </section>
+
+        <aside className="stack" style={{ position: 'sticky', top: 16 }}>
+          <section className="card pad stack">
+            <h2>Hiển thị</h2>
+            {config.sharedFields.filter((f) => f.kind !== 'image').map((f) => (
+              <div className="field" key={f.key}>
+                <label htmlFor={`s-${f.key}`}>{f.label}</label>
+                {f.kind === 'status' ? (
+                  <select id={`s-${f.key}`} value={String(shared[f.key] ?? 'DRAFT')} onChange={(e) => setShare(f.key, e.target.value)}>
+                    <option value="DRAFT">Nháp (không hiện ở website)</option>
+                    <option value="PUBLISHED">Đã xuất bản</option>
+                    <option value="ARCHIVED">Lưu trữ</option>
+                  </select>
+                ) : (
+                  <input id={`s-${f.key}`} type={f.kind === 'number' ? 'number' : 'datetime-local'} value={String(shared[f.key] ?? '')}
+                    onChange={(e) => setShare(f.key, e.target.value)} />
+                )}
+                {f.hint && <span className="hint">{f.hint}</span>}
+              </div>
+            ))}
+            {!isNew && <button className="btn danger" onClick={remove}>Xóa</button>}
+          </section>
+
+          {imageField && (
+            <section className="card pad stack">
+              <h2>{imageField.label}</h2>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {imageValue && <img className="thumb-preview" style={{ width: '100%' }} src={thumb(imageValue.url)} alt="" />}
+              <span className="row" style={{ gap: 6 }}>
+                <button type="button" className="btn sm" onClick={() => setPicker(true)}>{imageValue ? 'Đổi ảnh' : 'Chọn ảnh'}</button>
+                {imageValue && <button type="button" className="btn sm danger" onClick={() => setShare(imageField.key, null)}>Bỏ ảnh</button>}
+              </span>
+            </section>
+          )}
+        </aside>
+      </div>
+
+      {picker && imageField && (
+        <MediaPickerModal onClose={() => setPicker(false)} onPick={(item) => { setShare(imageField.key, { id: item.id, url: item.secureUrl }); setPicker(false); }} />
+      )}
+
+      {toast && (
+        <div className={`card pad toast alert ${toast.kind}`} role={toast.kind === 'err' ? 'alert' : 'status'}>
+          {toast.text}
+          <button className="btn sm" style={{ marginLeft: 10 }} onClick={() => setToast(null)}>Đóng</button>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,11 @@
+'use client';
+
+import { ContentList } from '@/components/admin/ContentList';
+
+export default function NewsList() {
+  return <ContentList config={{
+    title: 'Tin tức', endpoint: '/news', basePath: '/admin/news', addLabel: '+ Viết bài', titleKey: 'title',
+    sub: (item) => (item.publishedAt ? `Đăng ${new Date(String(item.publishedAt)).toLocaleString('vi-VN')}` : 'Chưa có ngày đăng'),
+    empty: 'Chưa có bài viết nào.',
+  }} />;
+}
