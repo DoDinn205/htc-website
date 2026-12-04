@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { Button } from '@/components/Button';
 import { SiteFooter } from '@/components/SiteFooter';
+import { ContactForm } from '@/components/ContactForm';
 import { SiteHeader } from '@/components/SiteHeader';
 import {
-  alternatePaths, contentUi, sectionBase,
-  type NewsDetail, type NewsList, type ServiceDetail, type ServiceSummary,
+  alternatePaths, careersUi, contactUi, contentUi, sectionBase,
+  type JobDetail, type JobSummary, type NewsDetail, type NewsList, type ServiceDetail, type ServiceSummary,
 } from '@/lib/content-api';
 import type { Locale } from '@/lib/i18n';
 import { optimizeImage } from '@/lib/image';
@@ -145,6 +146,83 @@ export function NewsDetailView({ article, locale }: { article: NewsDetail; local
           <div className="prose" dangerouslySetInnerHTML={{ __html: article.content }} />
         </div>
       </article>
+    </Shell>
+  );
+}
+
+// ---------------- Tuyển dụng ----------------
+const jobMeta = (job: JobSummary) => [job.department, job.location, job.employmentType].filter(Boolean).join(' · ');
+
+export function JobListView({ items, locale }: { items: JobSummary[]; locale: Locale }) {
+  const ui = careersUi[locale];
+
+  return (
+    <Shell locale={locale} switchPaths={listSwitch('careers')}>
+      <section className="section">
+        <div className="container">
+          <header className="section-heading">
+            <h1 className="page-title">{ui.title}</h1>
+            <p className="section-heading__subtitle">{ui.intro}</p>
+          </header>
+          {items.length > 0 ? (
+            <ul className="job-list">
+              {items.map((job) => (
+                <li className="card job-item" key={job.id}>
+                  <Link className="job-item__link" href={`/${locale}/${sectionBase.careers[locale]}/${job.slug}`}>
+                    <div>
+                      <h3>{job.title}</h3>
+                      {jobMeta(job) ? <p>{jobMeta(job)}</p> : null}
+                    </div>
+                    {job.expiresAt ? <span className="job-item__deadline">{ui.deadline}: {formatDate(job.expiresAt, locale)}</span> : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted-text">{ui.empty}</p>}
+        </div>
+      </section>
+    </Shell>
+  );
+}
+
+export function JobDetailView({ job, locale }: { job: JobDetail; locale: Locale }) {
+  const ui = careersUi[locale];
+
+  return (
+    <Shell locale={locale} switchPaths={alternatePaths('careers', job.alternates)}>
+      <article className="section">
+        <div className="container article">
+          <Link className="back-link" href={`/${locale}/${sectionBase.careers[locale]}`}>{ui.back}</Link>
+          <h1 className="page-title">{job.title}</h1>
+          {jobMeta(job) ? <p className="article__meta">{jobMeta(job)}</p> : null}
+          {job.expiresAt ? <p className="article__meta">{ui.deadline}: {formatDate(job.expiresAt, locale)}</p> : null}
+          {/* Mô tả đã được lọc bằng allow-list ở server (sanitize-html) trước khi lưu */}
+          <div className="prose" dangerouslySetInnerHTML={{ __html: job.description }} />
+          <aside className="cta-box">
+            <p>{ui.howTo}</p>
+            <Button href={`/${sectionBase.contact[locale]}`} label={ui.contact} locale={locale} />
+          </aside>
+        </div>
+      </article>
+    </Shell>
+  );
+}
+
+// ---------------- Liên hệ ----------------
+export function ContactView({ locale }: { locale: Locale }) {
+  const ui = contactUi[locale];
+
+  return (
+    <Shell locale={locale} switchPaths={listSwitch('contact')}>
+      <section className="section">
+        <div className="container article">
+          <header className="section-heading">
+            <h1 className="page-title">{ui.title}</h1>
+            <p className="section-heading__subtitle">{ui.intro}</p>
+          </header>
+          <ContactForm locale={locale} />
+        </div>
+      </section>
     </Shell>
   );
 }

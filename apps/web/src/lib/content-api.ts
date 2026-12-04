@@ -7,6 +7,8 @@ const REVALIDATE_SECONDS = 30;
 export const sectionBase = {
   services: { vi: 'dich-vu', en: 'services' },
   news: { vi: 'tin-tuc', en: 'news' },
+  careers: { vi: 'tuyen-dung', en: 'careers' },
+  contact: { vi: 'lien-he', en: 'contact' },
 } as const satisfies Record<string, Record<Locale, string>>;
 
 export const contentUi: Record<Locale, {
@@ -68,3 +70,48 @@ export function alternatePaths(section: keyof typeof sectionBase, alternates: { 
 
   return paths;
 }
+
+// ---------------- Tuyển dụng & Liên hệ ----------------
+export type JobSummary = {
+  id: string; slug: string; title: string; department: string | null; location: string | null;
+  employmentType: string | null; expiresAt: string | null;
+};
+export type JobDetail = JobSummary & {
+  locale: Locale; description: string; alternates: { locale: Locale; slug: string }[];
+};
+
+export const getJobs = (locale: Locale) => get<{ items: JobSummary[] }>(`/public/jobs?locale=${locale}`);
+export const getJob = (slug: string, locale: Locale) => get<JobDetail>(`/public/jobs/${encodeURIComponent(slug)}?locale=${locale}`);
+
+export const careersUi: Record<Locale, {
+  title: string; intro: string; empty: string; back: string; deadline: string; howTo: string; contact: string;
+}> = {
+  vi: {
+    title: 'Tuyển dụng', intro: 'Các vị trí HTC đang tìm kiếm ứng viên.', empty: 'Hiện chưa có vị trí nào đang tuyển.',
+    back: '← Tất cả vị trí', deadline: 'Hạn nộp hồ sơ', howTo: 'Cần hỏi thêm về vị trí này?', contact: 'Liên hệ với HTC',
+  },
+  en: {
+    title: 'Careers', intro: 'Open positions at HTC.', empty: 'There are no open positions right now.',
+    back: '← All positions', deadline: 'Application deadline', howTo: 'Questions about this position?', contact: 'Contact HTC',
+  },
+};
+
+export const contactUi: Record<Locale, {
+  title: string; intro: string; fullName: string; email: string; phone: string; subject: string; message: string;
+  send: string; sending: string; success: string; errorGeneric: string; tooMany: string; optional: string;
+}> = {
+  vi: {
+    title: 'Liên hệ', intro: 'Gửi thông tin cho HTC, chúng tôi sẽ phản hồi trong thời gian sớm nhất.',
+    fullName: 'Họ và tên', email: 'Email', phone: 'Số điện thoại', subject: 'Chủ đề', message: 'Nội dung',
+    send: 'Gửi liên hệ', sending: 'Đang gửi…', success: 'Cảm ơn bạn. HTC đã nhận được thông tin và sẽ phản hồi sớm.',
+    errorGeneric: 'Không gửi được. Vui lòng kiểm tra thông tin và thử lại.',
+    tooMany: 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.', optional: '(không bắt buộc)',
+  },
+  en: {
+    title: 'Contact', intro: 'Send us a message and HTC will get back to you as soon as possible.',
+    fullName: 'Full name', email: 'Email', phone: 'Phone', subject: 'Subject', message: 'Message',
+    send: 'Send message', sending: 'Sending…', success: 'Thank you. HTC has received your message and will reply soon.',
+    errorGeneric: 'Could not send. Please check your details and try again.',
+    tooMany: 'Too many requests. Please try again later.', optional: '(optional)',
+  },
+};

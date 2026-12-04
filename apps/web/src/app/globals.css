@@ -768,3 +768,29 @@ ul {
 .prose ul { list-style: disc; padding-left: 1.4em; }
 .prose ol { list-style: decimal; padding-left: 1.4em; }
 .prose li { margin-bottom: 6px; }
+
+/* ---------- Careers & Contact ---------- */
+
+.job-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.job-item__link { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 24px 28px; text-decoration: none; flex-wrap: wrap; }
+.job-item__link h3 { margin: 0 0 4px; font-size: 20px; }
+.job-item__link p { margin: 0; color: var(--muted); }
+.job-item__deadline { font-size: 14px; color: var(--bronze-dark); font-weight: 600; }
+.job-item:hover { border-color: var(--bronze); }
+
+.contact-form { display: grid; gap: 20px; max-width: 720px; }
+.form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.form-field { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.form-field small { font-weight: 400; color: var(--muted); }
+.form-field input, .form-field textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); font: inherit; font-weight: 400; }
+.form-field input:focus-visible, .form-field textarea:focus-visible { outline: 2px solid var(--bronze); outline-offset: 1px; }
+.form-field textarea { resize: vertical; }
+.form-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.form-error { margin: 0; color: #b3261e; }
+.form-success { max-width: 720px; padding: 20px 24px; border: 1px solid var(--bronze); border-radius: var(--radius); background: var(--white); font-weight: 600; }
+.contact-form .btn { justify-self: start; border: 0; cursor: pointer; }
+.contact-form .btn:disabled { opacity: .6; cursor: not-allowed; }
+
+@media (max-width: 640px) {
+  .form-row { grid-template-columns: 1fr; }
+}

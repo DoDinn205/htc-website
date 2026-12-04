@@ -71,7 +71,7 @@ Slugs are per language and unique within a language: `/vi/gioi-thieu` and `/en/a
 - Routes: `/{vi|en}` (home), `/{vi|en}/{slug}` (CMS page). `/` redirects to `/vi` (or `/en` when the browser prefers English).
 - Server components call `API_URL` (see `.env.example`) and cache for 30 seconds; section types map to React components in `src/components/sections`.
 - Placeholder artwork lives in `apps/web/public/placeholders/` and is meant to be replaced with official HTC assets.
-- The header navigation is hard-coded in `src/lib/i18n.ts` until the Menus module exists. Links to Services, News, Careers and Contact show a 404 page until those modules are built.
+- The header navigation is hard-coded in `src/lib/i18n.ts` until the Menus module exists. All menu links (Projects, Services, News, Careers, Contact) now have pages; the menu itself is still hard-coded.
 
 ## Admin UI (`/admin`)
 - Đăng nhập tại http://localhost:3000/admin/login (tài khoản tạo bởi `db:seed`). Giao diện Sáng/Tối, lưu lựa chọn trong trình duyệt.
@@ -88,7 +88,7 @@ Slugs are per language and unique within a language: `/vi/gioi-thieu` and `/en/a
 ## Services, News, Jobs, Contact
 - Admin: `/admin/services`, `/admin/news`, `/admin/jobs`, `/admin/inquiries`. Services/News/Jobs dùng chung một form cấu hình (`components/admin/ContentEditor.tsx`): tab VI/EN, slug riêng từng ngôn ngữ, trạng thái Nháp/Đã xuất bản/Lưu trữ. Nội dung HTML của Tin tức và Tuyển dụng được lọc bằng allow-list ở server trước khi lưu.
 - Tin tức: có ảnh bìa, ngày đăng; đặt ngày tương lai để hẹn giờ hiển thị. Tuyển dụng: chỉ đăng tin (không nhận CV trực tuyến), có hạn nộp, quá hạn tự ẩn.
-- Website: `/vi/dich-vu`, `/en/services`, `/vi/tin-tuc`, `/en/news` (danh sách + chi tiết, hreflang theo slug từng ngôn ngữ).
+- Website: `/vi/dich-vu`, `/en/services`, `/vi/tin-tuc`, `/en/news`, `/vi/tuyen-dung`, `/en/careers` (danh sách + chi tiết, hreflang theo slug từng ngôn ngữ) và trang Liên hệ `/vi/lien-he`, `/en/contact` (form gửi qua `/backend/public/contact`).
 - Liên hệ: `POST /public/contact` có ô ẩn chống bot (honeypot) và giới hạn 5 lần/giờ/IP (bộ nhớ tiến trình API). Đặt `TRUST_PROXY_HOPS` bằng số lớp proxy phía trước API (mặc định 1) để lấy đúng IP. Yêu cầu được lưu vào hộp thư `/admin/inquiries`; chưa gửi email thông báo (cần chọn dịch vụ SMTP).
 
 ## Media (Cloudinary)
@@ -114,4 +114,4 @@ Each section references a `SectionTemplate` whose `schema.fields` define the edi
 Never commit `.env`. Use `.env.example` as a template. Production secrets must be injected by the deployment environment.
 
 ## Status
-Backend foundation, page builder API, publish workflow, the public home/CMS page rendering and the admin UI for pages/sections, the Media Library (Cloudinary) and Projects are implemented. Services, News, Careers, Contacts, Menus and Settings are still to do. Do not publish placeholder content as official HTC information.
+Backend foundation, page builder API, publish workflow, the public home/CMS page rendering and the admin UI for pages/sections, the Media Library (Cloudinary) and Projects are implemented. Services, News, Careers and Contact are implemented too. Menus, Settings, roles/permissions, SEO files (sitemap/robots), production Docker setup and tests are still to do. Do not publish placeholder content as official HTC information.
