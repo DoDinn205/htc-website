@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Button } from '@/components/Button';
 import { SiteFooter } from '@/components/SiteFooter';
 import { ContactForm } from '@/components/ContactForm';
+import { JsonLd } from '@/components/JsonLd';
 import { SiteHeader } from '@/components/SiteHeader';
 import {
   alternatePaths, careersUi, contactUi, contentUi, sectionBase,
@@ -10,6 +11,7 @@ import {
 import type { Locale } from '@/lib/i18n';
 import { optimizeImage } from '@/lib/image';
 import { pick, type Site } from '@/lib/site';
+import { absoluteUrl } from '@/lib/url';
 
 function Shell({ locale, switchPaths, children }: { locale: Locale; switchPaths: Partial<Record<Locale, string>>; children: React.ReactNode }) {
   return (
@@ -134,6 +136,17 @@ export function NewsDetailView({ article, locale }: { article: NewsDetail; local
 
   return (
     <Shell locale={locale} switchPaths={alternatePaths('news', article.alternates)}>
+      <JsonLd data={{
+        '@context': 'https://schema.org',
+        '@type': 'NewsArticle',
+        headline: article.title,
+        inLanguage: locale,
+        mainEntityOfPage: absoluteUrl(`/${locale}/${sectionBase.news[locale]}/${article.slug}`),
+        ...(article.publishedAt ? { datePublished: article.publishedAt } : {}),
+        ...(article.cover ? { image: [article.cover.url] } : {}),
+        ...(article.excerpt ? { description: article.excerpt } : {}),
+        publisher: { '@type': 'Organization', name: 'HTC' },
+      }} />
       <article className="section">
         <div className="container article">
           <Link className="back-link" href={`/${locale}/${sectionBase.news[locale]}`}>{ui.newsBack}</Link>
@@ -191,6 +204,18 @@ export function JobDetailView({ job, locale }: { job: JobDetail; locale: Locale 
 
   return (
     <Shell locale={locale} switchPaths={alternatePaths('careers', job.alternates)}>
+      <JsonLd data={{
+        '@context': 'https://schema.org',
+        '@type': 'JobPosting',
+        title: job.title,
+        description: job.description,
+        inLanguage: locale,
+        hiringOrganization: { '@type': 'Organization', name: 'HTC' },
+        ...(job.datePosted ? { datePosted: job.datePosted } : {}),
+        ...(job.expiresAt ? { validThrough: job.expiresAt } : {}),
+        ...(job.location ? { jobLocation: { '@type': 'Place', address: job.location } } : {}),
+        ...(job.department ? { occupationalCategory: job.department } : {}),
+      }} />
       <article className="section">
         <div className="container article">
           <Link className="back-link" href={`/${locale}/${sectionBase.careers[locale]}`}>{ui.back}</Link>

@@ -77,7 +77,7 @@ export type JobSummary = {
   employmentType: string | null; expiresAt: string | null;
 };
 export type JobDetail = JobSummary & {
-  locale: Locale; description: string; alternates: { locale: Locale; slug: string }[];
+  locale: Locale; description: string; datePosted?: string; alternates: { locale: Locale; slug: string }[];
 };
 
 export const getJobs = (locale: Locale) => get<{ items: JobSummary[] }>(`/public/jobs?locale=${locale}`);

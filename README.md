@@ -2,6 +2,12 @@
 
 Monorepo for the HTC corporate website and its admin CMS.
 
+## SEO
+
+- `/sitemap.xml` được sinh động từ `GET /api/v1/public/sitemap` (chỉ nội dung đã xuất bản, kèm hreflang VI/EN); `/robots.txt` chặn `/admin`, `/backend`, trang preview.
+- Cần đặt `NEXT_PUBLIC_SITE_URL` đúng tên miền thật khi build/chạy.
+- JSON-LD: Organization (toàn site, lấy từ Cài đặt), NewsArticle (tin tức), JobPosting (tuyển dụng). Ảnh OG mặc định là logo (không dùng SVG).
+
 ## Stack
 - Frontend: Next.js + React + TypeScript (`apps/web`)
 - Backend: NestJS + TypeScript, REST (`apps/api`)
@@ -120,4 +126,4 @@ Each section references a `SectionTemplate` whose `schema.fields` define the edi
 Never commit `.env`. Use `.env.example` as a template. Production secrets must be injected by the deployment environment.
 
 ## Status
-Backend foundation, page builder API, publish workflow, the public home/CMS page rendering and the admin UI for pages/sections, the Media Library (Cloudinary) and Projects are implemented. Services, News, Careers and Contact are implemented too. Menus and Settings are implemented. Roles/permissions, SEO files (sitemap/robots), production Docker setup and tests are still to do. Do not publish placeholder content as official HTC information.
+Backend foundation, page builder API, publish workflow, the public home/CMS page rendering and the admin UI for pages/sections, the Media Library (Cloudinary) and Projects are implemented. Services, News, Careers and Contact are implemented too. Menus and Settings are implemented. SEO (sitemap.xml, robots.txt, Open Graph, JSON-LD) is implemented. Roles/permissions, production Docker setup and tests are still to do. Do not publish placeholder content as official HTC information.

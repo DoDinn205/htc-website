@@ -129,7 +129,7 @@ export class PublicContentService {
                 locale, slug,
                 jobPost: { deletedAt: null, status: 'PUBLISHED', OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
             },
-            select: { jobPost: { select: { id: true, expiresAt: true, translations: true } } },
+            select: { jobPost: { select: { id: true, expiresAt: true, createdAt: true, translations: true } } },
         });
 
         if (!match) throw new NotFoundException('Không tìm thấy tin tuyển dụng');
@@ -139,7 +139,7 @@ export class PublicContentService {
 
         return {
             id: jobPost.id, locale, slug: t.slug, title: t.title, department: t.department, location: t.location,
-            employmentType: t.employmentType, description: t.description, expiresAt: jobPost.expiresAt,
+            employmentType: t.employmentType, description: t.description, expiresAt: jobPost.expiresAt, datePosted: jobPost.createdAt,
             alternates: jobPost.translations.map((item) => ({ locale: item.locale, slug: item.slug })),
         };
     }

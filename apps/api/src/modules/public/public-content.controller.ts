@@ -20,6 +20,12 @@ export class PublicContentController {
         return this.site.getSite(query.locale ?? 'vi');
     }
 
+    // GET /api/v1/public/sitemap (dùng cho sitemap.xml của website)
+    @Get('sitemap')
+    sitemap() {
+        return this.site.getSitemap();
+    }
+
     @Get('services')
     services(@Query() query: PublicPageQueryDto) {
         return this.service.listServices(query.locale ?? 'vi');
