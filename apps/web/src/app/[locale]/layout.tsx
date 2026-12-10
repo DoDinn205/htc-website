@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Be_Vietnam_Pro, Inter } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import { JsonLd } from '@/components/JsonLd';
+import { MotionEffects } from '@/components/MotionEffects';
 import { isLocale } from '@/lib/i18n';
 import { getSite, pick } from '@/lib/site';
 import { SITE_URL } from '@/lib/url';
@@ -75,6 +76,7 @@ export default async function RootLayout({
     <html lang={locale} className={`${display.variable} ${body.variable}`}>
       <body>
         <JsonLd data={organization} />
+        <MotionEffects />
         {children}
       </body>
     </html>

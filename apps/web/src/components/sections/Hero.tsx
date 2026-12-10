@@ -32,6 +32,7 @@ export function Hero({ content, locale }: SectionProps) {
           />
         </div>
       </div>
+      <span className="hero__scroll" aria-hidden="true" />
     </section>
   );
 }
