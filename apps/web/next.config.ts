@@ -5,6 +5,7 @@ const API_URL = process.env.API_URL ?? "http://localhost:4000/api/v1";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  devIndicators: false,
   // Bản chạy độc lập cho Docker production (chỉ chứa file thật sự cần). Trong monorepo cần trỏ
   // tracing về thư mục gốc để gói được các dependency của pnpm workspace.
   output: "standalone",
