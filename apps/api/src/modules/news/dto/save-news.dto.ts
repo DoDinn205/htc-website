@@ -29,6 +29,10 @@ export class SaveNewsDto {
     @IsOptional() @IsIn(['DRAFT', 'PUBLISHED', 'ARCHIVED'])
     status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
+    // Nhóm tin: COMPANY (tin công ty), PROJECT (tin công trình), MARKET (tin thị trường)
+    @IsOptional() @IsIn(['COMPANY', 'PROJECT', 'MARKET'], { message: 'Nhóm tin không hợp lệ' })
+    topic?: 'COMPANY' | 'PROJECT' | 'MARKET';
+
     // null: bỏ ảnh bìa
     @IsOptional() @IsUUID()
     coverImageId?: string | null;

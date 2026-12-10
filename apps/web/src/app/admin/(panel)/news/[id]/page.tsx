@@ -5,6 +5,7 @@ import { ContentEditor, type EditorConfig } from '@/components/admin/ContentEdit
 const config: EditorConfig = {
   endpoint: '/news', listHref: '/admin/news', backLabel: '← Danh sách bài viết', newTitle: 'Bài viết mới',
   titleKey: 'title', deleteConfirm: 'Xóa hẳn bài viết này? Không thể hoàn tác.',
+  viewPath: (t) => `/vi/tin-tuc/${t.slug}`,
   localeFields: [
     { key: 'title', label: 'Tiêu đề', kind: 'text', required: true },
     { key: 'slug', label: 'Slug', kind: 'slug', required: true },
@@ -15,6 +16,10 @@ const config: EditorConfig = {
   ],
   sharedFields: [
     { key: 'status', label: 'Trạng thái', kind: 'status' },
+    {
+      key: 'topic', label: 'Nhóm tin', kind: 'select', defaultValue: 'COMPANY',
+      options: [{ value: 'COMPANY', label: 'Tin công ty' }, { value: 'PROJECT', label: 'Tin công trình' }, { value: 'MARKET', label: 'Tin thị trường' }],
+    },
     { key: 'publishedAt', label: 'Ngày đăng', kind: 'datetime', hint: 'Bỏ trống: lấy lúc xuất bản. Đặt ngày tương lai để hẹn giờ hiển thị.' },
     { key: 'coverImage', label: 'Ảnh bìa', kind: 'image' },
   ],

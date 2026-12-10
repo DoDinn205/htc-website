@@ -5,6 +5,7 @@ import { ContentEditor, type EditorConfig } from '@/components/admin/ContentEdit
 const config: EditorConfig = {
   endpoint: '/jobs', listHref: '/admin/jobs', backLabel: '← Danh sách tuyển dụng', newTitle: 'Tin tuyển dụng mới',
   titleKey: 'title', deleteConfirm: 'Xóa hẳn tin tuyển dụng này? Không thể hoàn tác.',
+  viewPath: (t) => `/vi/tuyen-dung/${t.slug}`,
   localeFields: [
     { key: 'title', label: 'Vị trí tuyển dụng', kind: 'text', required: true },
     { key: 'slug', label: 'Slug', kind: 'slug', required: true },
@@ -16,7 +17,7 @@ const config: EditorConfig = {
   ],
   sharedFields: [
     { key: 'status', label: 'Trạng thái', kind: 'status' },
-    { key: 'expiresAt', label: 'Hạn nộp hồ sơ', kind: 'datetime', hint: 'Quá hạn, tin tự ẩn khỏi website. Bỏ trống: không giới hạn.' },
+    { key: 'expiresAt', label: 'Hạn nộp hồ sơ', kind: 'date', hint: 'Tin vẫn hiển thị hết ngày này (giờ Việt Nam), sau đó tự ẩn khỏi website. Bỏ trống: không giới hạn.' },
   ],
 };
 

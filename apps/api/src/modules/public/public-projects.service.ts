@@ -20,6 +20,7 @@ export class PublicProjectsService {
         const where: Prisma.ProjectWhereInput = {
             ...PUBLISHED,
             ...(query.featured ? { isFeatured: true } : {}),
+            ...(query.stage ? { stage: query.stage } : {}),
             translations: {
                 some: { locale, ...(query.category ? { category: query.category } : {}) },
             },
@@ -34,6 +35,7 @@ export class PublicProjectsService {
                 select: {
                     id: true,
                     isFeatured: true,
+                    stage: true,
                     coverImage: { select: { secureUrl: true, altText: true } },
                     translations: { where: { locale }, select: { slug: true, name: true, location: true, category: true, description: true } },
                 },
@@ -55,6 +57,7 @@ export class PublicProjectsService {
                 return {
                     id: project.id,
                     isFeatured: project.isFeatured,
+                    stage: project.stage,
                     slug: t.slug,
                     name: t.name,
                     location: t.location,
@@ -90,6 +93,7 @@ export class PublicProjectsService {
             select: {
                 id: true,
                 isFeatured: true,
+                stage: true,
                 coverImage: { select: { secureUrl: true, altText: true, width: true, height: true } },
                 translations: true,
                 milestones: { orderBy: { sortOrder: 'asc' } },
@@ -120,6 +124,7 @@ export class PublicProjectsService {
             metaTitle: t.metaTitle,
             metaDescription: t.metaDescription,
             isFeatured: project.isFeatured,
+            stage: project.stage,
             cover: project.coverImage
                 ? { url: project.coverImage.secureUrl, alt: project.coverImage.altText, width: project.coverImage.width, height: project.coverImage.height }
                 : null,

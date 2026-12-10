@@ -174,6 +174,7 @@ export type ProjectListItem = {
   id: string;
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   isFeatured: boolean;
+  stage: 'ONGOING' | 'COMPLETED';
   sortOrder: number;
   updatedAt: string;
   translations: ProjectTranslation[];

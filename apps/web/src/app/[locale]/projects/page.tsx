@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ProjectListView } from '@/components/ProjectViews';
 import { isLocale } from '@/lib/i18n';
-import { getProjects, projectUi } from '@/lib/projects';
+import { getProjects, parseStage, projectUi } from '@/lib/projects';
 
 type Props = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ page?: string; category?: string }>;
+  searchParams: Promise<{ page?: string; category?: string; stage?: string }>;
 };
 
 // Mục này chỉ tồn tại ở ngôn ngữ "en" (đường dẫn /en/projects); ngôn ngữ khác dùng đường dẫn riêng.
@@ -26,12 +26,13 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
 
 export default async function ProjectsPage({ params, searchParams }: Props) {
   const { locale } = await params;
-  const { page, category } = await searchParams;
+  const { page, category, stage: stageParam } = await searchParams;
 
   if (!isLocale(locale) || locale !== LOCALE) notFound();
 
   const pageNumber = Math.max(1, Number.parseInt(page ?? '1', 10) || 1);
-  const list = await getProjects(LOCALE, { page: pageNumber, category: category?.slice(0, 100) });
+  const stage = parseStage(stageParam);
+  const list = await getProjects(LOCALE, { page: pageNumber, category: category?.slice(0, 100), stage });
 
-  return <ProjectListView list={list} locale={LOCALE} category={category} />;
+  return <ProjectListView list={list} locale={LOCALE} category={category} stage={stage} />;
 }

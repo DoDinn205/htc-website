@@ -3,10 +3,11 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import type { Locale } from '@/lib/i18n';
 import { optimizeImage } from '@/lib/image';
-import { projectUi, projectsBase, type ProjectDetail, type ProjectList, type ProjectSummary } from '@/lib/projects';
+import { projectUi, projectsBase, stageFromApi, stageKeys, type ProjectDetail, type ProjectList, type ProjectSummary, type StageKey } from '@/lib/projects';
 
 export function ProjectCard({ project, locale }: { project: ProjectSummary; locale: Locale }) {
   const href = `/${locale}/${projectsBase[locale]}/${project.slug}`;
+  const stage = stageFromApi(project.stage);
 
   return (
     <li className="card project-card">
@@ -17,6 +18,7 @@ export function ProjectCard({ project, locale }: { project: ProjectSummary; loca
         ) : (
           <div className="project-card__image project-card__image--empty" aria-hidden />
         )}
+        <span className={`stage-badge stage-badge--${stage}`}>{projectUi[locale].stages[stage]}</span>
         <div className="project-card__body">
           {project.category ? <span className="project-card__meta">{project.category}</span> : null}
           <h3>{project.name}</h3>
@@ -27,10 +29,20 @@ export function ProjectCard({ project, locale }: { project: ProjectSummary; loca
   );
 }
 
-export function ProjectListView({ list, locale, category }: { list: ProjectList | null; locale: Locale; category?: string }) {
+export function ProjectListView({ list, locale, category, stage }: { list: ProjectList | null; locale: Locale; category?: string; stage?: StageKey }) {
   const ui = projectUi[locale];
   const base = `/${locale}/${projectsBase[locale]}`;
-  const pageHref = (page: number) => `${base}?${new URLSearchParams({ ...(category ? { category } : {}), page: String(page) })}`;
+  // Giữ nguyên bộ lọc đang chọn khi chuyển trang hoặc đổi bộ lọc khác
+  const hrefFor = (next: { category?: string; stage?: StageKey; page?: number }) => {
+    const params = new URLSearchParams({
+      ...(next.category ? { category: next.category } : {}),
+      ...(next.stage ? { stage: next.stage } : {}),
+      ...(next.page && next.page > 1 ? { page: String(next.page) } : {}),
+    });
+
+    return params.size ? `${base}?${params}` : base;
+  };
+  const pageHref = (page: number) => hrefFor({ category, stage, page });
 
   return (
     <>
@@ -43,13 +55,21 @@ export function ProjectListView({ list, locale, category }: { list: ProjectList 
               <p className="section-heading__subtitle">{ui.intro}</p>
             </header>
 
+            <ul className="stage-tabs" aria-label={ui.stageLabel}>
+              <li><Link className="stage-tab" aria-current={!stage ? 'true' : undefined} href={hrefFor({ category })}>{ui.all}</Link></li>
+              {stageKeys.map((key) => (
+                <li key={key}>
+                  <Link className="stage-tab" aria-current={stage === key ? 'true' : undefined} href={hrefFor({ category, stage: key })}>{ui.stages[key]}</Link>
+                </li>
+              ))}
+            </ul>
+
             {list && list.categories.length > 0 ? (
               <ul className="filters" aria-label={ui.category}>
-                <li><Link className="chip" aria-current={!category ? 'true' : undefined} href={base}>{ui.all}</Link></li>
+                <li><Link className="chip" aria-current={!category ? 'true' : undefined} href={hrefFor({ stage })}>{ui.all}</Link></li>
                 {list.categories.map((item) => (
                   <li key={item}>
-                    <Link className="chip" aria-current={category === item ? 'true' : undefined}
-                      href={`${base}?${new URLSearchParams({ category: item })}`}>{item}</Link>
+                    <Link className="chip" aria-current={category === item ? 'true' : undefined} href={hrefFor({ category: item, stage })}>{item}</Link>
                   </li>
                 ))}
               </ul>
@@ -82,7 +102,7 @@ export function ProjectDetailView({ project, locale, switchPaths }: {
   project: ProjectDetail; locale: Locale; switchPaths: Partial<Record<Locale, string>>;
 }) {
   const ui = projectUi[locale];
-  const facts: [string, string | null][] = [[ui.category, project.category], [ui.location, project.location], [ui.client, project.client]];
+  const facts: [string, string | null][] = [[ui.stageLabel, ui.stages[stageFromApi(project.stage)]], [ui.category, project.category], [ui.location, project.location], [ui.client, project.client]];
   const dateFormat = new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-GB', { year: 'numeric', month: 'long' });
 
   return (

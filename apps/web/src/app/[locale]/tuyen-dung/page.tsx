@@ -27,5 +27,5 @@ export default async function CareersPage({ params }: Props) {
 
   const data = await getJobs(LOCALE);
 
-  return <JobListView items={data?.items ?? []} locale={LOCALE} />;
+  return <JobListView items={data?.items ?? []} locale={LOCALE} unavailable={data === null} />;
 }

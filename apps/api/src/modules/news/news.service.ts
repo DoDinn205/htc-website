@@ -54,6 +54,7 @@ export class NewsService {
                 const news = await tx.news.create({
                     data: {
                         status: dto.status ?? 'DRAFT',
+                        topic: dto.topic ?? 'COMPANY',
                         coverImageId: dto.coverImageId ?? null,
                         publishedAt: this.publishedAt(dto, null),
                         translations: { create: dto.translations.map((t) => this.data(t)) },
@@ -80,6 +81,7 @@ export class NewsService {
                     where: { id },
                     data: {
                         ...(dto.status ? { status: dto.status } : {}),
+                        ...(dto.topic ? { topic: dto.topic } : {}),
                         ...(dto.coverImageId !== undefined ? { coverImageId: dto.coverImageId } : {}),
                         publishedAt: this.publishedAt({ ...dto, status: dto.status ?? existing.status }, existing.publishedAt),
                     },

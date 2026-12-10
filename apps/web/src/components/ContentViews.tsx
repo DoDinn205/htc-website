@@ -6,7 +6,8 @@ import { JsonLd } from '@/components/JsonLd';
 import { SiteHeader } from '@/components/SiteHeader';
 import {
   alternatePaths, careersUi, contactUi, contentUi, sectionBase,
-  type JobDetail, type JobSummary, type NewsDetail, type NewsList, type ServiceDetail, type ServiceSummary,
+  topicFromApi, topicKeys, topicUi,
+  type JobDetail, type JobSummary, type NewsDetail, type NewsList, type ServiceDetail, type ServiceSummary, type TopicKey,
 } from '@/lib/content-api';
 import type { Locale } from '@/lib/i18n';
 import { optimizeImage } from '@/lib/image';
@@ -85,9 +86,11 @@ export function ServiceDetailView({ service, locale }: { service: ServiceDetail;
 }
 
 // ---------------- Tin tức ----------------
-export function NewsListView({ list, locale }: { list: NewsList | null; locale: Locale }) {
+export function NewsListView({ list, locale, topic }: { list: NewsList | null; locale: Locale; topic?: TopicKey }) {
   const ui = contentUi[locale];
+  const topics = topicUi[locale];
   const base = `/${locale}/${sectionBase.news[locale]}`;
+  const pageHref = (page: number) => `${base}?${new URLSearchParams({ ...(topic ? { topic } : {}), page: String(page) })}`;
 
   return (
     <Shell locale={locale} switchPaths={listSwitch('news')}>
@@ -97,6 +100,13 @@ export function NewsListView({ list, locale }: { list: NewsList | null; locale: 
             <h1 className="page-title">{ui.newsTitle}</h1>
             <p className="section-heading__subtitle">{ui.newsIntro}</p>
           </header>
+
+          <ul className="stage-tabs" aria-label={ui.newsTitle}>
+            <li><Link className="stage-tab" aria-current={!topic ? 'true' : undefined} href={base}>{ui.topicAll}</Link></li>
+            {topicKeys.map((key) => (
+              <li key={key}><Link className="stage-tab" aria-current={topic === key ? 'true' : undefined} href={`${base}?${new URLSearchParams({ topic: key })}`}>{topics[key]}</Link></li>
+            ))}
+          </ul>
 
           {list && list.items.length > 0 ? (
             <ul className="cards project-cards">
@@ -108,7 +118,10 @@ export function NewsListView({ list, locale }: { list: NewsList | null; locale: 
                       <img className="project-card__image" src={optimizeImage(article.cover.url, 800)} alt={article.cover.alt ?? ''} loading="lazy" />
                     ) : <div className="project-card__image project-card__image--empty" aria-hidden />}
                     <div className="project-card__body">
-                      <span className="project-card__meta"><time dateTime={article.publishedAt ?? undefined}>{formatDate(article.publishedAt, locale)}</time></span>
+                      <span className="project-card__meta">
+                        <span className={`topic-tag topic-tag--${topicFromApi(article.topic)}`}>{topics[topicFromApi(article.topic)]}</span>
+                        <time dateTime={article.publishedAt ?? undefined}>{formatDate(article.publishedAt, locale)}</time>
+                      </span>
                       <h3>{article.title}</h3>
                       {article.excerpt ? <p>{article.excerpt}</p> : null}
                     </div>
@@ -120,9 +133,9 @@ export function NewsListView({ list, locale }: { list: NewsList | null; locale: 
 
           {list && list.pagination.totalPages > 1 ? (
             <nav className="pager" aria-label="Pagination">
-              {list.pagination.page > 1 ? <Link className="btn btn--ghost" href={`${base}?page=${list.pagination.page - 1}`}>{ui.prev}</Link> : null}
+              {list.pagination.page > 1 ? <Link className="btn btn--ghost" href={pageHref(list.pagination.page - 1)}>{ui.prev}</Link> : null}
               <span>{list.pagination.page} / {list.pagination.totalPages}</span>
-              {list.pagination.page < list.pagination.totalPages ? <Link className="btn btn--ghost" href={`${base}?page=${list.pagination.page + 1}`}>{ui.next}</Link> : null}
+              {list.pagination.page < list.pagination.totalPages ? <Link className="btn btn--ghost" href={pageHref(list.pagination.page + 1)}>{ui.next}</Link> : null}
             </nav>
           ) : null}
         </div>
@@ -151,7 +164,10 @@ export function NewsDetailView({ article, locale }: { article: NewsDetail; local
         <div className="container article">
           <Link className="back-link" href={`/${locale}/${sectionBase.news[locale]}`}>{ui.newsBack}</Link>
           <h1 className="page-title">{article.title}</h1>
-          <p className="article__meta"><time dateTime={article.publishedAt ?? undefined}>{formatDate(article.publishedAt, locale)}</time></p>
+          <p className="article__meta">
+            <Link className={`topic-tag topic-tag--${topicFromApi(article.topic)}`} href={`/${locale}/${sectionBase.news[locale]}?${new URLSearchParams({ topic: topicFromApi(article.topic) })}`}>{topicUi[locale][topicFromApi(article.topic)]}</Link>
+            <time dateTime={article.publishedAt ?? undefined}>{formatDate(article.publishedAt, locale)}</time>
+          </p>
           {article.cover ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img className="project-detail__cover" src={optimizeImage(article.cover.url, 1600)} alt={article.cover.alt ?? article.title} />
@@ -167,7 +183,7 @@ export function NewsDetailView({ article, locale }: { article: NewsDetail; local
 // ---------------- Tuyển dụng ----------------
 const jobMeta = (job: JobSummary) => [job.department, job.location, job.employmentType].filter(Boolean).join(' · ');
 
-export function JobListView({ items, locale }: { items: JobSummary[]; locale: Locale }) {
+export function JobListView({ items, locale, unavailable = false }: { items: JobSummary[]; locale: Locale; unavailable?: boolean }) {
   const ui = careersUi[locale];
 
   return (
@@ -192,7 +208,7 @@ export function JobListView({ items, locale }: { items: JobSummary[]; locale: Lo
                 </li>
               ))}
             </ul>
-          ) : <p className="muted-text">{ui.empty}</p>}
+          ) : <p className="muted-text">{unavailable ? ui.unavailable : ui.empty}</p>}
         </div>
       </section>
     </Shell>

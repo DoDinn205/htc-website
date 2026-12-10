@@ -4,6 +4,7 @@ import { ContentEditor, type EditorConfig } from '@/components/admin/ContentEdit
 
 const config: EditorConfig = {
   endpoint: '/services', listHref: '/admin/services', backLabel: '← Danh sách dịch vụ', newTitle: 'Dịch vụ mới',
+  viewPath: (t) => `/vi/dich-vu/${t.slug}`,
   titleKey: 'name', deleteConfirm: 'Xóa hẳn dịch vụ này? Không thể hoàn tác.',
   localeFields: [
     { key: 'name', label: 'Tên dịch vụ', kind: 'text', required: true },

@@ -13,19 +13,19 @@ export const sectionBase = {
 
 export const contentUi: Record<Locale, {
   servicesTitle: string; servicesIntro: string; servicesEmpty: string; servicesBack: string; contactCta: string; contactLabel: string;
-  newsTitle: string; newsIntro: string; newsEmpty: string; newsBack: string; prev: string; next: string; readMore: string;
+  newsTitle: string; newsIntro: string; newsEmpty: string; newsBack: string; prev: string; next: string; readMore: string; topicAll: string;
 }> = {
   vi: {
     servicesTitle: 'Dịch vụ', servicesIntro: 'Các lĩnh vực và dịch vụ HTC cung cấp.', servicesEmpty: 'Chưa có dịch vụ nào được công bố.',
     servicesBack: '← Tất cả dịch vụ', contactCta: 'Bạn cần tư vấn về dịch vụ này?', contactLabel: 'Liên hệ với HTC',
     newsTitle: 'Tin tức', newsIntro: 'Hoạt động và thông tin mới từ HTC.', newsEmpty: 'Chưa có bài viết nào được đăng.',
-    newsBack: '← Tất cả tin tức', prev: '← Trước', next: 'Sau →', readMore: 'Đọc tiếp',
+    newsBack: '← Tất cả tin tức', prev: '← Trước', next: 'Sau →', readMore: 'Đọc tiếp', topicAll: 'Tất cả',
   },
   en: {
     servicesTitle: 'Services', servicesIntro: 'The fields and services HTC provides.', servicesEmpty: 'No services have been published yet.',
     servicesBack: '← All services', contactCta: 'Need advice on this service?', contactLabel: 'Contact HTC',
     newsTitle: 'News', newsIntro: 'Updates and activities from HTC.', newsEmpty: 'No articles have been posted yet.',
-    newsBack: '← All news', prev: '← Previous', next: 'Next →', readMore: 'Read more',
+    newsBack: '← All news', prev: '← Previous', next: 'Next →', readMore: 'Read more', topicAll: 'All',
   },
 };
 
@@ -34,14 +34,24 @@ export type ServiceDetail = {
   id: string; locale: Locale; slug: string; name: string; summary: string | null; description: string | null;
   alternates: { locale: Locale; slug: string }[];
 };
+// Nhóm tin: khóa dùng trên đường dẫn (?topic=) và giá trị tương ứng của API
+export type TopicKey = 'company' | 'project' | 'market';
+export const topicKeys: TopicKey[] = ['company', 'project', 'market'];
+export const parseTopic = (value?: string): TopicKey | undefined => (topicKeys as string[]).includes(value ?? '') ? (value as TopicKey) : undefined;
+export const topicFromApi = (topic: 'COMPANY' | 'PROJECT' | 'MARKET'): TopicKey => topic.toLowerCase() as TopicKey;
+export const topicUi: Record<Locale, Record<TopicKey, string>> = {
+  vi: { company: 'Tin công ty', project: 'Tin công trình', market: 'Tin thị trường' },
+  en: { company: 'Company news', project: 'Project news', market: 'Market news' },
+};
+
 export type NewsSummary = {
-  id: string; slug: string; title: string; excerpt: string | null; publishedAt: string | null;
+  id: string; slug: string; title: string; excerpt: string | null; publishedAt: string | null; topic: 'COMPANY' | 'PROJECT' | 'MARKET';
   cover: { url: string; alt: string | null } | null;
 };
 export type NewsList = { locale: Locale; items: NewsSummary[]; pagination: { page: number; limit: number; total: number; totalPages: number } };
 export type NewsDetail = {
   id: string; locale: Locale; slug: string; title: string; excerpt: string | null; content: string;
-  metaTitle: string | null; metaDescription: string | null; publishedAt: string | null;
+  metaTitle: string | null; metaDescription: string | null; publishedAt: string | null; topic: 'COMPANY' | 'PROJECT' | 'MARKET';
   cover: { url: string; alt: string | null } | null; alternates: { locale: Locale; slug: string }[];
 };
 
@@ -56,7 +66,8 @@ async function get<T>(path: string): Promise<T | null> {
 
 export const getServices = (locale: Locale) => get<{ items: ServiceSummary[] }>(`/public/services?locale=${locale}`);
 export const getService = (slug: string, locale: Locale) => get<ServiceDetail>(`/public/services/${encodeURIComponent(slug)}?locale=${locale}`);
-export const getNewsList = (locale: Locale, page = 1) => get<NewsList>(`/public/news?locale=${locale}&page=${page}&limit=9`);
+export const getNewsList = (locale: Locale, page = 1, topic?: TopicKey) =>
+  get<NewsList>(`/public/news?locale=${locale}&page=${page}&limit=9${topic ? `&topic=${topic.toUpperCase()}` : ''}`);
 export const getNews = (slug: string, locale: Locale) => get<NewsDetail>(`/public/news/${encodeURIComponent(slug)}?locale=${locale}`);
 
 /** Đường dẫn của một nội dung ở từng ngôn ngữ có bản dịch, dùng cho nút đổi ngôn ngữ và hreflang */
@@ -84,14 +95,14 @@ export const getJobs = (locale: Locale) => get<{ items: JobSummary[] }>(`/public
 export const getJob = (slug: string, locale: Locale) => get<JobDetail>(`/public/jobs/${encodeURIComponent(slug)}?locale=${locale}`);
 
 export const careersUi: Record<Locale, {
-  title: string; intro: string; empty: string; back: string; deadline: string; howTo: string; contact: string;
+  title: string; intro: string; empty: string; unavailable: string; back: string; deadline: string; howTo: string; contact: string;
 }> = {
   vi: {
-    title: 'Tuyển dụng', intro: 'Các vị trí HTC đang tìm kiếm ứng viên.', empty: 'Hiện chưa có vị trí nào đang tuyển.',
+    title: 'Tuyển dụng', intro: 'Các vị trí HTC đang tìm kiếm ứng viên.', empty: 'Hiện chưa có vị trí nào đang tuyển.', unavailable: 'Không tải được danh sách tuyển dụng lúc này. Vui lòng thử lại sau ít phút.',
     back: '← Tất cả vị trí', deadline: 'Hạn nộp hồ sơ', howTo: 'Cần hỏi thêm về vị trí này?', contact: 'Liên hệ với HTC',
   },
   en: {
-    title: 'Careers', intro: 'Open positions at HTC.', empty: 'There are no open positions right now.',
+    title: 'Careers', intro: 'Open positions at HTC.', empty: 'There are no open positions right now.', unavailable: 'The job list is temporarily unavailable. Please try again in a few minutes.',
     back: '← All positions', deadline: 'Application deadline', howTo: 'Questions about this position?', contact: 'Contact HTC',
   },
 };

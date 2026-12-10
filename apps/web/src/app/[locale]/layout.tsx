@@ -7,6 +7,7 @@ import { isLocale } from '@/lib/i18n';
 import { getSite, pick } from '@/lib/site';
 import { SITE_URL } from '@/lib/url';
 import '../globals.css';
+import '../classification.css';
 
 const display = Be_Vietnam_Pro({
   subsets: ['latin', 'vietnamese'],

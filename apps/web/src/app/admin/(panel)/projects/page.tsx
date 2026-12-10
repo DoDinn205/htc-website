@@ -49,6 +49,7 @@ export default function ProjectsList() {
                   <td>
                     <Link href={`/admin/projects/${project.id}`} style={{ fontWeight: 600 }}>{vi?.name ?? en?.name ?? '(chưa có tên)'}</Link>
                     {project.isFeatured && <span className="badge warn" style={{ marginLeft: 8 }}>Nổi bật</span>}
+                    <span className="badge" style={{ marginLeft: 8 }}>{project.stage === 'ONGOING' ? 'Đang thực hiện' : 'Đã thực hiện'}</span>
                     <div className="hint">{vi?.location ?? ''}{en ? ' · có bản EN' : ''}</div>
                   </td>
                   <td className="muted">{vi?.category ?? '—'}</td>

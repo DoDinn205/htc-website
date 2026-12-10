@@ -15,6 +15,9 @@ export class PublicProjectListQueryDto {
     @IsOptional() @IsString() @MaxLength(100)
     category?: string;
 
+    @IsOptional() @IsIn(['ONGOING', 'COMPLETED'])
+    stage?: 'ONGOING' | 'COMPLETED';
+
     @IsOptional()
     @Transform(({ value }) => value === 'true' || value === true)
     @IsBoolean()

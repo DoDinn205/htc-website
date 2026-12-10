@@ -70,6 +70,10 @@ export class SaveProjectDto {
     @IsIn(['DRAFT', 'PUBLISHED', 'ARCHIVED'])
     status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
+    // Giai đoạn: ONGOING (đang thực hiện) hoặc COMPLETED (đã thực hiện)
+    @IsOptional() @IsIn(['ONGOING', 'COMPLETED'], { message: 'Giai đoạn chỉ được phép là ONGOING hoặc COMPLETED' })
+    stage?: 'ONGOING' | 'COMPLETED';
+
     @IsOptional() @IsBoolean() isFeatured?: boolean;
 
     @IsOptional()
