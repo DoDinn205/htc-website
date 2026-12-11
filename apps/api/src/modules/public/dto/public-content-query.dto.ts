@@ -11,4 +11,8 @@ export class PublicListQueryDto {
 
     @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(48)
     limit: number = 9;
+
+    // Lọc tin tức theo nhóm
+    @IsOptional() @IsIn(['COMPANY', 'PROJECT', 'MARKET'])
+    topic?: 'COMPANY' | 'PROJECT' | 'MARKET';
 }

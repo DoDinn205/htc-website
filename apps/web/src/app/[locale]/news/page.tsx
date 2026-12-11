@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { NewsListView } from '@/components/ContentViews';
-import { contentUi, getNewsList } from '@/lib/content-api';
+import { contentUi, getNewsList, parseTopic } from '@/lib/content-api';
 
 type Props = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; topic?: string }>;
 };
 
 // Mục này chỉ tồn tại ở ngôn ngữ "en" (đường dẫn /en/news).
@@ -25,11 +25,13 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
 
 export default async function NewsPage({ params, searchParams }: Props) {
   const { locale } = await params;
-  const { page } = await searchParams;
+  const { page, topic: topicParam } = await searchParams;
 
   if (locale !== LOCALE) notFound();
 
   const pageNumber = Math.max(1, Number.parseInt(page ?? '1', 10) || 1);
 
-  return <NewsListView list={await getNewsList(LOCALE, pageNumber)} locale={LOCALE} />;
+  const topic = parseTopic(topicParam);
+
+  return <NewsListView list={await getNewsList(LOCALE, pageNumber, topic)} locale={LOCALE} topic={topic} />;
 }

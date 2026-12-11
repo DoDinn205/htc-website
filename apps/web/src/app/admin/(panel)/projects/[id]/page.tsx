@@ -26,6 +26,7 @@ export default function ProjectEditor() {
   const [tr, setTr] = useState<Record<Locale, Tr>>({ vi: emptyTr, en: emptyTr });
   const [slugTouched, setSlugTouched] = useState<Record<Locale, boolean>>({ vi: false, en: false });
   const [status, setStatus] = useState<Status>('DRAFT');
+  const [stage, setStage] = useState<'ONGOING' | 'COMPLETED'>('COMPLETED');
   const [featured, setFeatured] = useState(false);
   const [sortOrder, setSortOrder] = useState(0);
   const [cover, setCover] = useState<{ id: string; url: string } | null>(null);
@@ -51,6 +52,7 @@ export default function ProjectEditor() {
       setTr({ vi: pick('vi'), en: pick('en') });
       setSlugTouched({ vi: true, en: true });
       setStatus(p.status);
+      setStage(p.stage ?? 'COMPLETED');
       setFeatured(p.isFeatured);
       setSortOrder(p.sortOrder);
       setCover(p.coverImage ? { id: p.coverImage.id, url: p.coverImage.secureUrl } : null);
@@ -97,7 +99,7 @@ export default function ProjectEditor() {
       if (!translations.some((t) => t.locale === 'vi')) throw new Error('Cần có tên và slug tiếng Việt');
 
       const body = {
-        status, isFeatured: featured, sortOrder: Number(sortOrder) || 0, coverImageId: cover?.id ?? null, translations,
+        status, stage, isFeatured: featured, sortOrder: Number(sortOrder) || 0, coverImageId: cover?.id ?? null, translations,
         milestones: milestones.filter((m) => m.title.trim()).map((m) => ({
           title: m.title.trim(),
           ...(m.description.trim() ? { description: m.description.trim() } : {}),
@@ -250,6 +252,14 @@ export default function ProjectEditor() {
                 <option value="PUBLISHED">Đã xuất bản</option>
                 <option value="ARCHIVED">Lưu trữ</option>
               </select>
+            </div>
+            <div className="field">
+              <label htmlFor="stage">Tình trạng dự án</label>
+              <select id="stage" value={stage} onChange={(e) => { setStage(e.target.value as 'ONGOING' | 'COMPLETED'); touch(); }}>
+                <option value="ONGOING">Đang thực hiện</option>
+                <option value="COMPLETED">Đã thực hiện</option>
+              </select>
+              <span className="hint">Dùng để lọc “Đang thực hiện / Đã thực hiện” ở trang Dự án.</span>
             </div>
             <label className="check"><input type="checkbox" checked={featured} onChange={(e) => { setFeatured(e.target.checked); touch(); }} /> Dự án nổi bật</label>
             <div className="field">

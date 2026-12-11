@@ -19,6 +19,19 @@ enum PublishStatus {
   ARCHIVED
 }
 
+// Giai đoạn của dự án: đang thi công hoặc đã hoàn thành (dùng để lọc ở website)
+enum ProjectStage {
+  ONGOING
+  COMPLETED
+}
+
+// Nhóm tin tức: tin công ty, tin công trình, tin thị trường
+enum NewsTopic {
+  COMPANY
+  PROJECT
+  MARKET
+}
+
 enum UserStatus {
   ACTIVE
   INACTIVE
@@ -213,6 +226,7 @@ model PageRevision {
 model Project {
   id           String               @id @default(uuid()) @db.Uuid
   status       PublishStatus        @default(DRAFT)
+  stage        ProjectStage         @default(COMPLETED)
   isFeatured   Boolean              @default(false)
   sortOrder    Int                  @default(0)
   coverImageId String?              @db.Uuid
@@ -337,6 +351,7 @@ model Tag {
 model News {
   id           String            @id @default(uuid()) @db.Uuid
   status       PublishStatus     @default(DRAFT)
+  topic        NewsTopic         @default(COMPANY)
   categoryId   String?           @db.Uuid
   category     Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   coverImageId String?           @db.Uuid

@@ -1,0 +1,63 @@
+/* ---------- Phân loại dự án (giai đoạn) và tin tức (nhóm) ---------- */
+.stage-tabs {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 20px;
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+}
+
+.stage-tab {
+  display: inline-block;
+  padding: 8px 20px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+  transition: background 0.2s, color 0.2s;
+}
+
+.stage-tab:hover { background: rgba(176, 141, 87, 0.15); }
+.stage-tab[aria-current='true'] { background: var(--navy); color: var(--white); }
+
+.project-card { position: relative; }
+
+.stage-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--navy);
+  color: var(--white);
+  box-shadow: 0 4px 12px rgba(14, 28, 47, 0.25);
+}
+
+.stage-badge--ongoing { background: var(--bronze); color: var(--navy); }
+
+.topic-tag {
+  display: inline-block;
+  margin-right: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  background: rgba(14, 28, 47, 0.08);
+  color: var(--navy);
+}
+
+.topic-tag--project { background: rgba(176, 141, 87, 0.2); }
+.topic-tag--market { background: rgba(39, 94, 142, 0.14); }
+.article__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }

@@ -95,6 +95,7 @@ export class ProjectsService {
             const created = await tx.project.create({
                 data: {
                     status: dto.status ?? 'DRAFT',
+                    stage: dto.stage ?? 'COMPLETED',
                     isFeatured: dto.isFeatured ?? false,
                     sortOrder: dto.sortOrder ?? 0,
                     coverImageId: dto.coverImageId ?? null,
@@ -126,6 +127,7 @@ export class ProjectsService {
                 where: { id },
                 data: {
                     ...(dto.status ? { status: dto.status } : {}),
+                    ...(dto.stage ? { stage: dto.stage } : {}),
                     ...(dto.isFeatured !== undefined ? { isFeatured: dto.isFeatured } : {}),
                     ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
                     ...(dto.coverImageId !== undefined ? { coverImageId: dto.coverImageId } : {}),

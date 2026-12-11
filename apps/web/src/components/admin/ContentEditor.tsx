@@ -22,8 +22,11 @@ export type LocaleField = {
 export type SharedField = {
   key: string; // khóa trong dữ liệu trả về; ảnh dùng `coverImage` và gửi lên `coverImageId`
   label: string;
-  kind: 'status' | 'number' | 'datetime' | 'image';
+  kind: 'status' | 'number' | 'datetime' | 'date' | 'select' | 'image';
   hint?: string;
+  /** Danh sách lựa chọn cho kind 'select' */
+  options?: { value: string; label: string }[];
+  defaultValue?: string;
 };
 
 export type EditorConfig = {
@@ -35,6 +38,8 @@ export type EditorConfig = {
   localeFields: LocaleField[];
   sharedFields: SharedField[];
   deleteConfirm: string;
+  /** Đường dẫn công khai của nội dung (từ bản dịch tiếng Việt), để mở nhanh trang trên website */
+  viewPath?: (translation: Record<string, string>) => string;
 };
 
 type Data = {
@@ -43,6 +48,13 @@ type Data = {
   [key: string]: unknown;
 };
 type Shared = Record<string, unknown>;
+
+// Ngày (không giờ) theo giờ Việt Nam: lưu cuối ngày 23:59:59 (UTC+7) để tin còn hiển thị hết ngày hạn
+const toVnDate = (iso: unknown) => {
+  if (typeof iso !== 'string' || !iso) return '';
+  return new Date(new Date(iso).getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+};
+const fromVnDate = (value: string) => new Date(`${value}T23:59:59+07:00`).toISOString();
 
 const toLocalInput = (iso: unknown) => {
   if (typeof iso !== 'string' || !iso) return '';
@@ -60,7 +72,10 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
   const [locale, setLocale] = useState<Locale>('vi');
   const [tr, setTr] = useState<Record<Locale, Record<string, string>>>({ vi: emptyTr, en: emptyTr });
   const [slugTouched, setSlugTouched] = useState<Record<Locale, boolean>>({ vi: false, en: false });
-  const [shared, setShared] = useState<Shared>({ status: 'DRAFT' });
+  const [shared, setShared] = useState<Shared>(() => ({
+    status: 'DRAFT',
+    ...Object.fromEntries(config.sharedFields.filter((f) => f.kind === 'select').map((f) => [f.key, f.defaultValue ?? f.options?.[0]?.value ?? ''])),
+  }));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState(false);
@@ -79,6 +94,7 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
       const next: Shared = {};
       for (const f of config.sharedFields) {
         if (f.kind === 'datetime') next[f.key] = toLocalInput(data[f.key]);
+        else if (f.kind === 'date') next[f.key] = toVnDate(data[f.key]);
         else if (f.kind === 'image') {
           const cover = data[f.key] as { id: string; secureUrl: string } | null;
           next[f.key] = cover ? { id: cover.id, url: cover.secureUrl } : null;
@@ -123,6 +139,7 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
         const value = shared[f.key];
         if (f.kind === 'image') body[`${f.key}Id`] = (value as { id: string } | null)?.id ?? null;
         else if (f.kind === 'datetime') body[f.key] = value ? new Date(value as string).toISOString() : null;
+        else if (f.kind === 'date') body[f.key] = value ? fromVnDate(value as string) : null;
         else if (f.kind === 'number') body[f.key] = Number(value) || 0;
         else body[f.key] = value;
       }
@@ -233,9 +250,21 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
                     <option value="PUBLISHED">Đã xuất bản</option>
                     <option value="ARCHIVED">Lưu trữ</option>
                   </select>
+                ) : f.kind === 'select' ? (
+                  <select id={`s-${f.key}`} value={String(shared[f.key] ?? '')} onChange={(e) => setShare(f.key, e.target.value)}>
+                    {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
                 ) : (
-                  <input id={`s-${f.key}`} type={f.kind === 'number' ? 'number' : 'datetime-local'} value={String(shared[f.key] ?? '')}
+                  <input id={`s-${f.key}`} type={f.kind === 'number' ? 'number' : f.kind === 'date' ? 'date' : 'datetime-local'} value={String(shared[f.key] ?? '')}
                     onChange={(e) => setShare(f.key, e.target.value)} />
+                )}
+                {f.kind === 'status' && shared[f.key] !== 'PUBLISHED' && (
+                  <span className="hint" style={{ color: '#b3261e', fontWeight: 600 }}>
+                    Chỉ nội dung ở trạng thái “Đã xuất bản” mới hiện trên website. Chọn “Đã xuất bản” rồi bấm Lưu.
+                  </span>
+                )}
+                {f.kind === 'status' && shared[f.key] === 'PUBLISHED' && !isNew && config.viewPath && tr.vi[slugKey ?? ''] && (
+                  <a className="hint" href={config.viewPath(tr.vi)} target="_blank" rel="noreferrer">Xem trên website ↗</a>
                 )}
                 {f.hint && <span className="hint">{f.hint}</span>}
               </div>
