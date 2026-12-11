@@ -303,9 +303,9 @@ export class SectionTemplatesService {
             }
 
             if (field.type === 'list') {
-                if (depth >= 1) {
+                if (depth >= 2) {
                     throw new BadRequestException(
-                        `Trường "${path}": danh sách lồng nhau không được hỗ trợ`,
+                        `Trường "${path}": danh sách lồng nhau tối đa hai cấp`,
                     );
                 }
 

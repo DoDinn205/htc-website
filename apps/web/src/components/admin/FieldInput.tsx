@@ -3,6 +3,9 @@
 import { useId, useState } from 'react';
 import type { FieldDef } from '@/lib/admin-api';
 import { MediaPickerModal, thumb } from './MediaLibrary';
+import { HtmlEditor } from './HtmlEditor';
+
+const OPTION_LABELS: Record<string, string> = { full: 'Đầy đủ (luôn hiện nội dung)', compact: 'Rút gọn (bấm để mở rộng)' };
 
 type Value = unknown;
 export type Content = Record<string, Value>;
@@ -55,10 +58,7 @@ export function FieldInput({ field, value, onChange }: Props) {
       return (
         <div className="field">
           {label}
-          <textarea id={id} className="rich" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />
-          <span className="hint">
-            Nhập HTML đơn giản: &lt;p&gt;, &lt;strong&gt;, &lt;em&gt;, &lt;ul&gt;&lt;li&gt;, &lt;a href&gt;. Mã không an toàn sẽ bị server loại bỏ khi lưu.
-          </span>
+          <HtmlEditor id={id} value={(value as string) ?? ''} onChange={onChange} rows={8} />
         </div>
       );
 
@@ -87,7 +87,7 @@ export function FieldInput({ field, value, onChange }: Props) {
           {label}
           <select id={id} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
             <option value="">— Chọn —</option>
-            {field.options?.map((option) => <option key={option} value={option}>{option}</option>)}
+            {field.options?.map((option) => <option key={option} value={option}>{OPTION_LABELS[option] ?? option}</option>)}
           </select>
         </div>
       );

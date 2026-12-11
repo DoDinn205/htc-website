@@ -270,6 +270,8 @@ model ProjectMilestone {
   title       String
   description String?   @db.Text
   eventDate   DateTime?
+  mediaId     String?   @db.Uuid
+  media       Media?    @relation("MilestoneImage", fields: [mediaId], references: [id], onDelete: SetNull)
   sortOrder   Int       @default(0)
 
   @@index([projectId, sortOrder])
@@ -298,6 +300,9 @@ model Service {
   id           String               @id @default(uuid()) @db.Uuid
   status       PublishStatus        @default(DRAFT)
   sortOrder    Int                  @default(0)
+  coverImageId String?              @db.Uuid
+  coverImage   Media?               @relation("ServiceCover", fields: [coverImageId], references: [id], onDelete: SetNull)
+  images       ServiceImage[]
   translations ServiceTranslation[]
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
@@ -305,6 +310,20 @@ model Service {
 
   @@index([status, sortOrder])
   @@map("services")
+}
+
+model ServiceImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  serviceId String   @db.Uuid
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  mediaId   String   @db.Uuid
+  media     Media    @relation(fields: [mediaId], references: [id])
+  caption   String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([serviceId, sortOrder])
+  @@map("service_images")
 }
 
 model ServiceTranslation {
@@ -358,6 +377,7 @@ model News {
   coverImage   Media?            @relation("NewsCover", fields: [coverImageId], references: [id], onDelete: SetNull)
   publishedAt  DateTime?
   translations NewsTranslation[]
+  images       NewsImage[]
   newsTags     NewsTag[]
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
@@ -365,6 +385,20 @@ model News {
 
   @@index([status, publishedAt])
   @@map("news")
+}
+
+model NewsImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  newsId    String   @db.Uuid
+  news      News     @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  mediaId   String   @db.Uuid
+  media     Media    @relation(fields: [mediaId], references: [id])
+  caption   String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([newsId, sortOrder])
+  @@map("news_images")
 }
 
 model NewsTranslation {
@@ -471,7 +505,11 @@ model Media {
   metadata      Json?
   projectCovers Project[]      @relation("ProjectCover")
   projectImages ProjectImage[]
+  milestoneImages ProjectMilestone[] @relation("MilestoneImage")
+  serviceCovers Service[]      @relation("ServiceCover")
+  serviceImages ServiceImage[]
   newsCovers    News[]         @relation("NewsCover")
+  newsImages    NewsImage[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   deletedAt     DateTime?

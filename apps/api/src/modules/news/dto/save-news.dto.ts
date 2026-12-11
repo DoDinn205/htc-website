@@ -4,6 +4,8 @@ import {
     IsString, IsUUID, Matches, MaxLength, ValidateNested,
 } from 'class-validator';
 
+import { GalleryImageDto } from '../../../common/dto/gallery-image.dto';
+
 export class NewsTranslationDto {
     @IsIn(['vi', 'en'], { message: 'Ngôn ngữ chỉ được phép là vi hoặc en' })
     locale!: 'vi' | 'en';
@@ -40,6 +42,11 @@ export class SaveNewsDto {
     // Ngày đăng. Đặt ngày tương lai để hẹn giờ hiển thị; bỏ trống thì lấy lúc xuất bản
     @IsOptional() @IsDateString()
     publishedAt?: string | null;
+
+    // Thư viện ảnh của bài viết, mỗi ảnh có một đoạn chú thích
+    @IsOptional() @IsArray() @ArrayMaxSize(50)
+    @ValidateNested({ each: true }) @Type(() => GalleryImageDto)
+    images?: GalleryImageDto[];
 
     @IsArray() @ArrayMinSize(1, { message: 'Phải có ít nhất một bản dịch' }) @ArrayMaxSize(2)
     @ValidateNested({ each: true }) @Type(() => NewsTranslationDto)

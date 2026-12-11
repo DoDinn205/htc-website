@@ -1,3 +1,4 @@
+import { CaptionedGallery, RichText } from '@/components/RichText';
 import Link from 'next/link';
 import { Button } from '@/components/Button';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -31,7 +32,6 @@ const listSwitch = (section: keyof typeof sectionBase) => ({
 const formatDate = (iso: string | null, locale: Locale) =>
   iso ? new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'long' }).format(new Date(iso)) : '';
 
-const paragraphs = (text: string) => text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>);
 
 // ---------------- Dịch vụ ----------------
 export function ServiceListView({ items, locale }: { items: ServiceSummary[]; locale: Locale }) {
@@ -50,6 +50,10 @@ export function ServiceListView({ items, locale }: { items: ServiceSummary[]; lo
               {items.map((service) => (
                 <li className="card service-item" key={service.id}>
                   <Link className="service-item__link" href={`/${locale}/${sectionBase.services[locale]}/${service.slug}`}>
+                    {service.cover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img className="service-item__cover" src={optimizeImage(service.cover.url, 700)} alt="" loading="lazy" />
+                    ) : null}
                     <h3>{service.name}</h3>
                     {service.summary ? <p>{service.summary}</p> : null}
                     <span className="service-item__more">{ui.readMore} →</span>
@@ -74,7 +78,12 @@ export function ServiceDetailView({ service, locale }: { service: ServiceDetail;
           <Link className="back-link" href={`/${locale}/${sectionBase.services[locale]}`}>{ui.servicesBack}</Link>
           <h1 className="page-title">{service.name}</h1>
           {service.summary ? <p className="article__lead">{service.summary}</p> : null}
-          {service.description ? <div className="prose">{paragraphs(service.description)}</div> : null}
+          {service.cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="project-detail__cover" src={optimizeImage(service.cover.url, 1600)} alt={service.cover.alt ?? service.name} />
+          ) : null}
+          {service.description ? <RichText html={service.description} /> : null}
+          <CaptionedGallery images={service.gallery ?? []} optimize={(url) => optimizeImage(url, 900)} />
           <aside className="cta-box">
             <p>{ui.contactCta}</p>
             <Button href={locale === 'vi' ? '/lien-he' : '/contact'} label={ui.contactLabel} locale={locale} />
@@ -174,6 +183,7 @@ export function NewsDetailView({ article, locale }: { article: NewsDetail; local
           ) : null}
           {/* Nội dung đã được lọc bằng allow-list ở server (sanitize-html) trước khi lưu */}
           <div className="prose" dangerouslySetInnerHTML={{ __html: article.content }} />
+          <CaptionedGallery images={article.gallery ?? []} optimize={(url) => optimizeImage(url, 900)} />
         </div>
       </article>
     </Shell>

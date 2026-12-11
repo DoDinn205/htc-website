@@ -24,12 +24,18 @@ export class PublicContentService {
         const services = await this.prisma.service.findMany({
             where: { deletedAt: null, status: 'PUBLISHED', translations: { some: { locale } } },
             orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
-            select: { id: true, translations: { where: { locale }, select: { slug: true, name: true, summary: true } } },
+            select: {
+                id: true,
+                coverImage: { select: { secureUrl: true, altText: true } },
+                translations: { where: { locale }, select: { slug: true, name: true, summary: true } },
+            },
         });
 
         return {
             locale,
-            items: services.map((s) => ({ id: s.id, slug: s.translations[0].slug, name: s.translations[0].name, summary: s.translations[0].summary })),
+            items: services.map((s) => ({ id: s.id, slug: s.translations[0].slug, name: s.translations[0].name, summary: s.translations[0].summary,
+                cover: s.coverImage ? { url: s.coverImage.secureUrl, alt: s.coverImage.altText } : null,
+            })),
         };
     }
 
@@ -38,7 +44,15 @@ export class PublicContentService {
 
         const match = await this.prisma.serviceTranslation.findFirst({
             where: { locale, slug, service: { deletedAt: null, status: 'PUBLISHED' } },
-            select: { service: { select: { id: true, translations: true } } },
+            select: {
+                service: {
+                    select: {
+                        id: true, translations: true,
+                        coverImage: { select: { secureUrl: true, altText: true, width: true, height: true } },
+                        images: { orderBy: { sortOrder: 'asc' }, select: { id: true, caption: true, media: { select: { secureUrl: true, altText: true, width: true, height: true } } } },
+                    },
+                },
+            },
         });
 
         if (!match) throw new NotFoundException('Không tìm thấy dịch vụ');
@@ -47,6 +61,8 @@ export class PublicContentService {
 
         return {
             id: match.service.id, locale, slug: t.slug, name: t.name, summary: t.summary, description: t.description,
+            cover: match.service.coverImage ? { url: match.service.coverImage.secureUrl, alt: match.service.coverImage.altText } : null,
+            gallery: match.service.images.map((i) => ({ id: i.id, caption: i.caption, url: i.media.secureUrl, alt: i.media.altText, width: i.media.width, height: i.media.height })),
             alternates: match.service.translations.map((item) => ({ locale: item.locale, slug: item.slug })),
         };
     }
@@ -88,7 +104,7 @@ export class PublicContentService {
 
         const match = await this.prisma.newsTranslation.findFirst({
             where: { locale, slug, news: { deletedAt: null, status: 'PUBLISHED', publishedAt: { lte: new Date() } } },
-            select: { news: { select: { id: true, publishedAt: true, topic: true, coverImage: { select: { secureUrl: true, altText: true } }, translations: true } } },
+            select: { news: { select: { id: true, publishedAt: true, topic: true, coverImage: { select: { secureUrl: true, altText: true } }, images: { orderBy: { sortOrder: 'asc' }, select: { id: true, caption: true, media: { select: { secureUrl: true, altText: true, width: true, height: true } } } }, translations: true } } },
         });
 
         if (!match) throw new NotFoundException('Không tìm thấy bài viết');
@@ -100,6 +116,7 @@ export class PublicContentService {
             id: news.id, locale, slug: t.slug, title: t.title, excerpt: t.excerpt, content: t.content,
             metaTitle: t.metaTitle, metaDescription: t.metaDescription, topic: news.topic, publishedAt: news.publishedAt,
             cover: news.coverImage ? { url: news.coverImage.secureUrl, alt: news.coverImage.altText } : null,
+            gallery: news.images.map((i) => ({ id: i.id, caption: i.caption, url: i.media.secureUrl, alt: i.media.altText, width: i.media.width, height: i.media.height })),
             alternates: news.translations.map((item) => ({ locale: item.locale, slug: item.slug })),
         };
     }

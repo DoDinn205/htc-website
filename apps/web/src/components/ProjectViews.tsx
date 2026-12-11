@@ -1,3 +1,4 @@
+import { RichText } from '@/components/RichText';
 import Link from 'next/link';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -121,9 +122,7 @@ export function ProjectDetailView({ project, locale, switchPaths }: {
 
             <div className="project-detail__grid">
               {project.description ? (
-                <div className="project-detail__text">
-                  {project.description.split(/\n{2,}/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-                </div>
+                <RichText className="project-detail__text prose" html={project.description} />
               ) : <div />}
 
               <dl className="facts">
@@ -141,7 +140,11 @@ export function ProjectDetailView({ project, locale, switchPaths }: {
                     <li key={m.id}>
                       {m.eventDate ? <time dateTime={m.eventDate}>{dateFormat.format(new Date(m.eventDate))}</time> : null}
                       <strong>{m.title}</strong>
-                      {m.description ? <p>{m.description}</p> : null}
+                      {m.description ? <RichText html={m.description} /> : null}
+                      {m.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img className="timeline__image" src={optimizeImage(m.image.url, 700)} alt={m.image.alt ?? m.title} loading="lazy" />
+                      ) : null}
                     </li>
                   ))}
                 </ol>

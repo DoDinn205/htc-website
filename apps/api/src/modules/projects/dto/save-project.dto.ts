@@ -54,6 +54,10 @@ export class ProjectMilestoneDto {
     @IsOptional()
     @IsDateString()
     eventDate?: string;
+
+    // Ảnh của mốc tiến độ (từ thư viện media)
+    @IsOptional() @IsUUID()
+    mediaId?: string | null;
 }
 
 export class ProjectImageDto {

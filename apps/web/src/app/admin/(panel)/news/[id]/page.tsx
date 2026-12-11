@@ -22,6 +22,7 @@ const config: EditorConfig = {
     },
     { key: 'publishedAt', label: 'Ngày đăng', kind: 'datetime', hint: 'Bỏ trống: lấy lúc xuất bản. Đặt ngày tương lai để hẹn giờ hiển thị.' },
     { key: 'coverImage', label: 'Ảnh bìa', kind: 'image' },
+    { key: 'images', label: 'Thư viện ảnh bài viết', kind: 'gallery', hint: 'Thêm nhiều ảnh, mỗi ảnh một chú thích; hiện bên dưới nội dung bài.' },
   ],
 };
 

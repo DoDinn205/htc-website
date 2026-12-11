@@ -62,7 +62,7 @@ export class SectionFieldDto {
     @IsString({ each: true })
     options?: string[];
 
-    // Chỉ dùng cho type "list": các trường của mỗi mục lặp lại (tối đa một cấp).
+    // Chỉ dùng cho type "list": các trường của mỗi mục lặp lại (cho phép lồng tối đa hai cấp).
     @IsOptional()
     @IsArray()
     @ArrayMinSize(1)

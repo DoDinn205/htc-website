@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { sanitizeRichText } from '../../common/utils/sanitize-richtext';
 import { QueryProjectDto } from './dto/query-project.dto';
 import { SaveProjectDto } from './dto/save-project.dto';
 
@@ -14,7 +15,7 @@ type Db = Prisma.TransactionClient | PrismaService;
 const DETAIL_INCLUDE = {
     translations: true,
     coverImage: { select: { id: true, secureUrl: true, altText: true } },
-    milestones: { orderBy: { sortOrder: 'asc' } },
+    milestones: { orderBy: { sortOrder: 'asc' }, include: { media: { select: { id: true, secureUrl: true, altText: true } } } },
     images: {
         orderBy: { sortOrder: 'asc' },
         include: { media: { select: { id: true, secureUrl: true, altText: true } } },
@@ -188,7 +189,8 @@ export class ProjectsService {
             locale: t.locale,
             slug: t.slug,
             name: t.name.trim(),
-            description: clean(t.description),
+            // Mô tả là HTML do admin soạn; được lọc bằng allow-list trước khi lưu
+            description: t.description?.trim() ? sanitizeRichText(t.description.trim()) : null,
             location: clean(t.location),
             client: clean(t.client),
             category: clean(t.category),
@@ -202,6 +204,7 @@ export class ProjectsService {
             title: m.title.trim(),
             description: m.description?.trim() || null,
             eventDate: m.eventDate ? new Date(m.eventDate) : null,
+            mediaId: m.mediaId ?? null,
             sortOrder: (index + 1) * 10,
         }));
     }
@@ -246,7 +249,11 @@ export class ProjectsService {
     }
 
     private async assertMediaExist(db: Db, dto: SaveProjectDto) {
-        const ids = [...new Set([...(dto.images ?? []).map((i) => i.mediaId), ...(dto.coverImageId ? [dto.coverImageId] : [])])];
+        const ids = [...new Set([
+            ...(dto.images ?? []).map((i) => i.mediaId),
+            ...(dto.milestones ?? []).flatMap((m) => (m.mediaId ? [m.mediaId] : [])),
+            ...(dto.coverImageId ? [dto.coverImageId] : []),
+        ])];
 
         if (!ids.length) return;
 

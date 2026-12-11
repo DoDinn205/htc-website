@@ -97,3 +97,12 @@ table.list tr:last-child td { border-bottom: 0; }
 .modal { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / 55%); display: grid; place-items: center; padding: 16px; }
 .modal-box { background: var(--bg); border-radius: 14px; width: min(1000px, 100%); max-height: 90vh; overflow: auto; padding: 18px; }
 .thumb-preview { width: 120px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); }
+
+/* Trình soạn HTML */
+.html-editor__bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.html-editor__bar .btn.active { outline: 2px solid var(--accent, #b08d57); }
+.html-editor__preview { width: 100%; min-height: 220px; border: 1px solid var(--border, #d7dbe2); border-radius: 8px; background: #fff; }
+.gallery-edit { display: grid; gap: 12px; }
+.gallery-edit__item { display: grid; grid-template-columns: 96px 1fr auto; gap: 12px; align-items: start; padding: 10px; border: 1px solid var(--border, #d7dbe2); border-radius: 8px; }
+.gallery-edit__item img { width: 96px; height: 72px; object-fit: cover; border-radius: 6px; }
+@media (max-width: 600px) { .gallery-edit__item { grid-template-columns: 72px 1fr; } .gallery-edit__item > :last-child { grid-column: 1 / -1; } }

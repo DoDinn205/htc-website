@@ -96,7 +96,7 @@ export class PublicProjectsService {
                 stage: true,
                 coverImage: { select: { secureUrl: true, altText: true, width: true, height: true } },
                 translations: true,
-                milestones: { orderBy: { sortOrder: 'asc' } },
+                milestones: { orderBy: { sortOrder: 'asc' }, include: { media: { select: { secureUrl: true, altText: true, width: true, height: true } } } },
                 images: {
                     orderBy: { sortOrder: 'asc' },
                     select: {
@@ -141,6 +141,7 @@ export class PublicProjectsService {
                 title: m.title,
                 description: m.description,
                 eventDate: m.eventDate,
+                image: m.media ? { url: m.media.secureUrl, alt: m.media.altText, width: m.media.width, height: m.media.height } : null,
             })),
             alternates: project.translations.map((item) => ({ locale: item.locale, slug: item.slug })),
         };

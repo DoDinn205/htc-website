@@ -10,11 +10,13 @@ const config: EditorConfig = {
     { key: 'name', label: 'Tên dịch vụ', kind: 'text', required: true },
     { key: 'slug', label: 'Slug', kind: 'slug', required: true },
     { key: 'summary', label: 'Tóm tắt', kind: 'area', hint: 'Hiện ở danh sách dịch vụ (tối đa 1000 ký tự).' },
-    { key: 'description', label: 'Mô tả chi tiết', kind: 'area', hint: 'Văn bản thuần; dòng trống tách đoạn.' },
+    { key: 'description', label: 'Mô tả chi tiết', kind: 'rich', hint: 'Soạn bằng HTML; dùng nút “Chèn ảnh” để đặt ảnh vào đúng vị trí. Văn bản thuần (không thẻ) vẫn hiển thị bình thường.' },
   ],
   sharedFields: [
     { key: 'status', label: 'Trạng thái', kind: 'status' },
     { key: 'sortOrder', label: 'Thứ tự (số nhỏ hiện trước)', kind: 'number' },
+    { key: 'coverImage', label: 'Ảnh đại diện dịch vụ', kind: 'image' },
+    { key: 'images', label: 'Thư viện ảnh dịch vụ', kind: 'gallery', hint: 'Mỗi ảnh có thể kèm chú thích; hiện bên dưới mô tả.' },
   ],
 };
 

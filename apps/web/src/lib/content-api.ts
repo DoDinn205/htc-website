@@ -29,9 +29,11 @@ export const contentUi: Record<Locale, {
   },
 };
 
-export type ServiceSummary = { id: string; slug: string; name: string; summary: string | null };
+export type GalleryImage = { id: string; caption: string | null; url: string; alt: string | null; width: number | null; height: number | null };
+export type ServiceSummary = { id: string; slug: string; name: string; summary: string | null; cover?: { url: string; alt: string | null } | null };
 export type ServiceDetail = {
   id: string; locale: Locale; slug: string; name: string; summary: string | null; description: string | null;
+  cover?: { url: string; alt: string | null } | null; gallery?: GalleryImage[];
   alternates: { locale: Locale; slug: string }[];
 };
 // Nhóm tin: khóa dùng trên đường dẫn (?topic=) và giá trị tương ứng của API
@@ -52,7 +54,7 @@ export type NewsList = { locale: Locale; items: NewsSummary[]; pagination: { pag
 export type NewsDetail = {
   id: string; locale: Locale; slug: string; title: string; excerpt: string | null; content: string;
   metaTitle: string | null; metaDescription: string | null; publishedAt: string | null; topic: 'COMPANY' | 'PROJECT' | 'MARKET';
-  cover: { url: string; alt: string | null } | null; alternates: { locale: Locale; slug: string }[];
+  cover: { url: string; alt: string | null } | null; gallery?: GalleryImage[]; alternates: { locale: Locale; slug: string }[];
 };
 
 async function get<T>(path: string): Promise<T | null> {

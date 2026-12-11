@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { HtmlEditor } from '@/components/admin/HtmlEditor';
 import { MediaPickerModal, thumb } from '@/components/admin/MediaLibrary';
 import { LOCALES, api, type Locale, type ProjectDetail } from '@/lib/admin-api';
 import { slugify } from '@/lib/slug';
@@ -11,7 +12,7 @@ type Tr = {
   slug: string; name: string; description: string; location: string; client: string;
   category: string; metaTitle: string; metaDescription: string;
 };
-type Milestone = { title: string; description: string; eventDate: string };
+type Milestone = { title: string; description: string; eventDate: string; mediaId: string | null; url: string | null };
 type Img = { mediaId: string; url: string; caption: string };
 type Status = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
@@ -32,7 +33,7 @@ export default function ProjectEditor() {
   const [cover, setCover] = useState<{ id: string; url: string } | null>(null);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [images, setImages] = useState<Img[]>([]);
-  const [picker, setPicker] = useState<null | 'cover' | 'gallery'>(null);
+  const [picker, setPicker] = useState<null | 'cover' | 'gallery' | number>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ kind: 'err' | 'okay'; text: string } | null>(null);
@@ -56,7 +57,7 @@ export default function ProjectEditor() {
       setFeatured(p.isFeatured);
       setSortOrder(p.sortOrder);
       setCover(p.coverImage ? { id: p.coverImage.id, url: p.coverImage.secureUrl } : null);
-      setMilestones(p.milestones.map((m) => ({ title: m.title, description: m.description ?? '', eventDate: m.eventDate ? m.eventDate.slice(0, 10) : '' })));
+      setMilestones(p.milestones.map((m) => ({ title: m.title, description: m.description ?? '', eventDate: m.eventDate ? m.eventDate.slice(0, 10) : '', mediaId: m.media?.id ?? null, url: m.media?.secureUrl ?? null })));
       setImages(p.images.map((i) => ({ mediaId: i.media.id, url: i.media.secureUrl, caption: i.caption ?? '' })));
       setLoaded(true);
     }).catch((e) => setToast({ kind: 'err', text: e.message }));
@@ -104,6 +105,7 @@ export default function ProjectEditor() {
           title: m.title.trim(),
           ...(m.description.trim() ? { description: m.description.trim() } : {}),
           ...(m.eventDate ? { eventDate: m.eventDate } : {}),
+          mediaId: m.mediaId,
         })),
         images: images.map((i) => ({ mediaId: i.mediaId, ...(i.caption.trim() ? { caption: i.caption.trim() } : {}) })),
       };
@@ -176,8 +178,8 @@ export default function ProjectEditor() {
             </div>
             <div className="field">
               <label htmlFor="desc">Mô tả</label>
-              <textarea id="desc" style={{ minHeight: 160 }} value={t.description} onChange={(e) => set('description', e.target.value)} />
-              <span className="hint">Văn bản thuần; xuống dòng được giữ nguyên.</span>
+              <HtmlEditor id="desc" rows={12} value={t.description} onChange={(v) => set('description', v)} />
+              <span className="hint">Soạn bằng HTML (có thể chèn ảnh). Văn bản thuần không thẻ vẫn hiển thị đúng đoạn.</span>
             </div>
             <Text id="mt" label="Meta title (SEO)" value={t.metaTitle} onChange={(v) => set('metaTitle', v)} />
             <div className="field">
@@ -235,9 +237,18 @@ export default function ProjectEditor() {
                   <textarea id={`mdesc${index}`} style={{ minHeight: 60 }} value={m.description}
                     onChange={(e) => { setMilestones(milestones.map((x, i) => (i === index ? { ...x, description: e.target.value } : x))); touch(); }} />
                 </div>
+                <div className="field">
+                  <label>Ảnh của mốc</label>
+                  <span className="row" style={{ gap: 8, alignItems: 'center' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {m.url && <img className="thumb-preview" style={{ width: 96, height: 72, objectFit: 'cover' }} src={thumb(m.url)} alt="" />}
+                    <button type="button" className="btn sm" onClick={() => setPicker(index)}>{m.url ? 'Đổi ảnh' : 'Thêm ảnh'}</button>
+                    {m.url && <button type="button" className="btn sm danger" onClick={() => { setMilestones(milestones.map((x, i) => (i === index ? { ...x, mediaId: null, url: null } : x))); touch(); }}>Bỏ ảnh</button>}
+                  </span>
+                </div>
               </div>
             ))}
-            <div><button type="button" className="btn sm" onClick={() => { setMilestones([...milestones, { title: '', description: '', eventDate: '' }]); touch(); }}>+ Thêm mốc</button></div>
+            <div><button type="button" className="btn sm" onClick={() => { setMilestones([...milestones, { title: '', description: '', eventDate: '', mediaId: null, url: null }]); touch(); }}>+ Thêm mốc</button></div>
             <span className="hint">Mốc thời gian dùng chung cho cả hai ngôn ngữ.</span>
           </section>
         </div>
@@ -283,7 +294,8 @@ export default function ProjectEditor() {
 
       {picker && (
         <MediaPickerModal onClose={() => setPicker(null)} onPick={(item) => {
-          if (picker === 'cover') setCover({ id: item.id, url: item.secureUrl });
+          if (typeof picker === 'number') setMilestones((list) => list.map((x, i) => (i === picker ? { ...x, mediaId: item.id, url: item.secureUrl } : x)));
+          else if (picker === 'cover') setCover({ id: item.id, url: item.secureUrl });
           else setImages((list) => [...list, { mediaId: item.id, url: item.secureUrl, caption: '' }]);
           setPicker(null);
           touch();
