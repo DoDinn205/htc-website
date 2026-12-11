@@ -33,3 +33,12 @@
 .about__highlights .about__desc ol { list-style: decimal; padding-left: 1.3em; }
 .about__highlights .about__desc a { color: var(--bronze-dark); text-decoration: underline; }
 .about__highlights .about__desc img { max-width: 100%; height: auto; border-radius: var(--radius); }
+
+/* Căn đều hai bên cho văn bản nội dung (trừ các khối được căn giữa chủ ý) */
+:where(main p, main li, .prose, .richtext):not(.section-heading--center *, .stats *, .stats__heading, .status-page *, .cta-box *, .site-footer *, .site-header *) {
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+:where(main) :where(h1, h2, h3, h4, figcaption, th, td, dt, dd, label, summary, button, a.btn, .topic-tag, .stage-badge, time) { text-align: start; }
