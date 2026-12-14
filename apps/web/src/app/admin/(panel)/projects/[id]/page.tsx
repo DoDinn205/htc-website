@@ -292,7 +292,7 @@ export default function ProjectEditor() {
         </aside>
       </div>
 
-      {picker && (
+      {picker !== null && (
         <MediaPickerModal onClose={() => setPicker(null)} onPick={(item) => {
           if (typeof picker === 'number') setMilestones((list) => list.map((x, i) => (i === picker ? { ...x, mediaId: item.id, url: item.secureUrl } : x)));
           else if (picker === 'cover') setCover({ id: item.id, url: item.secureUrl });

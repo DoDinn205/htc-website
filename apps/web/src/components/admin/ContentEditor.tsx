@@ -210,8 +210,7 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
       return (
         <div className="field" key={f.key}>
           {label}
-          <textarea id={id} className={f.kind === 'rich' ? 'rich' : undefined} style={{ minHeight: f.kind === 'rich' ? 260 : 100 }} value={value} onChange={(e) => setField(f, e.target.value)} />
-          {f.kind === 'rich' && <span className="hint">Nhập HTML đơn giản: &lt;p&gt;, &lt;h2&gt;, &lt;strong&gt;, &lt;em&gt;, &lt;ul&gt;&lt;li&gt;, &lt;a href&gt;, &lt;img src&gt;. Mã không an toàn sẽ bị server loại bỏ khi lưu.</span>}
+          <textarea id={id} style={{ minHeight: 100 }} value={value} onChange={(e) => setField(f, e.target.value)} />
           {f.hint && <span className="hint">{f.hint}</span>}
         </div>
       );
