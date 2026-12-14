@@ -34,11 +34,16 @@
 .about__highlights .about__desc a { color: var(--bronze-dark); text-decoration: underline; }
 .about__highlights .about__desc img { max-width: 100%; height: auto; border-radius: var(--radius); }
 
-/* Căn đều hai bên cho văn bản nội dung (trừ các khối được căn giữa chủ ý) */
-:where(main p, main li, .prose, .richtext):not(.section-heading--center *, .stats *, .stats__heading, .status-page *, .cta-box *, .site-footer *, .site-header *) {
+/* Căn đều hai bên cho toàn bộ văn bản (kể cả nội dung admin tự nhập: HTML, mô tả, chú thích...).
+   Chỉ bỏ qua các khối được căn giữa chủ ý, thanh điều hướng và nút bấm. */
+:where(body) :where(p, li, dd, blockquote, figcaption, td, th, summary, h1, h2, h3, h4, h5, h6,
+  .prose, .prose *, .richtext, .richtext *, [class*="__desc"], [class*="__text"], [class*="summary"], [class*="excerpt"], [class*="lead"], [class*="note"]):not(
+  .section-heading--center, .section-heading--center *, .stats, .stats *, .status-page, .status-page *,
+  .site-header *, nav *, button, .btn, a.btn, .topic-tag, .stage-badge, .stage-tab, time, th, .pagination *) {
   text-align: justify;
   text-justify: inter-word;
   hyphens: auto;
   overflow-wrap: break-word;
 }
-:where(main) :where(h1, h2, h3, h4, figcaption, th, td, dt, dd, label, summary, button, a.btn, .topic-tag, .stage-badge, time) { text-align: start; }
+.prose figcaption, .richtext figcaption, .captioned-gallery figcaption { text-align: justify; text-align-last: center; }
+.prose th, .richtext th { text-align: left; }
