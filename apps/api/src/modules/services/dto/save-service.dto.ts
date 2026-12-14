@@ -1,8 +1,9 @@
 import { Type } from 'class-transformer';
 import {
     ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsNotEmpty, IsOptional,
-    IsString, Matches, Max, MaxLength, Min, ValidateNested,
+    IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
+import { GalleryImageDto } from '../../../common/dto/gallery-image.dto';
 
 export class ServiceTranslationDto {
     @IsIn(['vi', 'en'], { message: 'Ngôn ngữ chỉ được phép là vi hoặc en' })
@@ -25,6 +26,15 @@ export class SaveServiceDto {
 
     @IsOptional() @IsInt() @Min(0) @Max(100000)
     sortOrder?: number;
+
+    // null: bỏ ảnh đại diện
+    @IsOptional() @IsUUID()
+    coverImageId?: string | null;
+
+    // Thư viện ảnh của dịch vụ, mỗi ảnh có thể kèm chú thích
+    @IsOptional() @IsArray() @ArrayMaxSize(30)
+    @ValidateNested({ each: true }) @Type(() => GalleryImageDto)
+    images?: GalleryImageDto[];
 
     @IsArray() @ArrayMinSize(1, { message: 'Phải có ít nhất một bản dịch' }) @ArrayMaxSize(2)
     @ValidateNested({ each: true }) @Type(() => ServiceTranslationDto)

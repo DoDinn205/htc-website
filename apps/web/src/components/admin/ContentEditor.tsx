@@ -6,6 +6,9 @@ import { useEffect, useState } from 'react';
 import { LOCALES, api, type Locale } from '@/lib/admin-api';
 import { slugify } from '@/lib/slug';
 import { MediaPickerModal, thumb } from './MediaLibrary';
+import { HtmlEditor } from './HtmlEditor';
+
+type GalleryItem = { mediaId: string; url: string; caption: string };
 
 // Form soạn thảo dùng chung cho Dịch vụ, Tin tức, Tuyển dụng: trường theo ngôn ngữ (tab VI/EN)
 // và trường dùng chung (cột bên phải) được khai báo bằng cấu hình.
@@ -22,7 +25,7 @@ export type LocaleField = {
 export type SharedField = {
   key: string; // khóa trong dữ liệu trả về; ảnh dùng `coverImage` và gửi lên `coverImageId`
   label: string;
-  kind: 'status' | 'number' | 'datetime' | 'date' | 'select' | 'image';
+  kind: 'status' | 'number' | 'datetime' | 'date' | 'select' | 'image' | 'gallery';
   hint?: string;
   /** Danh sách lựa chọn cho kind 'select' */
   options?: { value: string; label: string }[];
@@ -79,6 +82,7 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState(false);
+  const [galleryPicker, setGalleryPicker] = useState(false);
   const [toast, setToast] = useState<{ kind: 'err' | 'okay'; text: string } | null>(null);
 
   useEffect(() => {
@@ -95,7 +99,10 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
       for (const f of config.sharedFields) {
         if (f.kind === 'datetime') next[f.key] = toLocalInput(data[f.key]);
         else if (f.kind === 'date') next[f.key] = toVnDate(data[f.key]);
-        else if (f.kind === 'image') {
+        else if (f.kind === 'gallery') {
+          const list = (data[f.key] as { mediaId: string; caption: string | null; media: { secureUrl: string } }[] | undefined) ?? [];
+          next[f.key] = list.map((i) => ({ mediaId: i.mediaId, url: i.media.secureUrl, caption: i.caption ?? '' }));
+        } else if (f.kind === 'image') {
           const cover = data[f.key] as { id: string; secureUrl: string } | null;
           next[f.key] = cover ? { id: cover.id, url: cover.secureUrl } : null;
         } else next[f.key] = data[f.key] ?? (f.kind === 'number' ? 0 : '');
@@ -137,7 +144,8 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
       const body: Record<string, unknown> = { translations };
       for (const f of config.sharedFields) {
         const value = shared[f.key];
-        if (f.kind === 'image') body[`${f.key}Id`] = (value as { id: string } | null)?.id ?? null;
+        if (f.kind === 'gallery') body[f.key] = ((value as GalleryItem[] | undefined) ?? []).map((i) => ({ mediaId: i.mediaId, caption: i.caption.trim() || undefined }));
+        else if (f.kind === 'image') body[`${f.key}Id`] = (value as { id: string } | null)?.id ?? null;
         else if (f.kind === 'datetime') body[f.key] = value ? new Date(value as string).toISOString() : null;
         else if (f.kind === 'date') body[f.key] = value ? fromVnDate(value as string) : null;
         else if (f.kind === 'number') body[f.key] = Number(value) || 0;
@@ -178,6 +186,9 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
   const heading = tr.vi[config.titleKey] || tr.en[config.titleKey] || config.newTitle;
   const slugKey = config.localeFields.find((f) => f.kind === 'slug')?.key;
   const imageField = config.sharedFields.find((f) => f.kind === 'image');
+  const galleryField = config.sharedFields.find((f) => f.kind === 'gallery');
+  const gallery = galleryField ? ((shared[galleryField.key] as GalleryItem[] | undefined) ?? []) : [];
+  const setGallery = (next: GalleryItem[]) => galleryField && setShare(galleryField.key, next);
   const imageValue = imageField ? (shared[imageField.key] as { id: string; url: string } | null) : null;
 
   const renderField = (f: LocaleField) => {
@@ -185,12 +196,21 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
     const value = tr[locale][f.key] ?? '';
     const label = <label htmlFor={id}>{f.kind === 'slug' ? `${f.label} (${locale.toUpperCase()})` : f.label}{f.required && locale === 'vi' ? <span className="req"> *</span> : null}</label>;
 
-    if (f.kind === 'area' || f.kind === 'rich') {
+    if (f.kind === 'rich') {
       return (
         <div className="field" key={f.key}>
           {label}
-          <textarea id={id} className={f.kind === 'rich' ? 'rich' : undefined} style={{ minHeight: f.kind === 'rich' ? 260 : 100 }} value={value} onChange={(e) => setField(f, e.target.value)} />
-          {f.kind === 'rich' && <span className="hint">Nhập HTML đơn giản: &lt;p&gt;, &lt;h2&gt;, &lt;strong&gt;, &lt;em&gt;, &lt;ul&gt;&lt;li&gt;, &lt;a href&gt;, &lt;img src&gt;. Mã không an toàn sẽ bị server loại bỏ khi lưu.</span>}
+          <HtmlEditor id={id} value={value} rows={14} onChange={(v) => setField(f, v)} />
+          {f.hint && <span className="hint">{f.hint}</span>}
+        </div>
+      );
+    }
+
+    if (f.kind === 'area') {
+      return (
+        <div className="field" key={f.key}>
+          {label}
+          <textarea id={id} style={{ minHeight: 100 }} value={value} onChange={(e) => setField(f, e.target.value)} />
           {f.hint && <span className="hint">{f.hint}</span>}
         </div>
       );
@@ -235,13 +255,42 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
           {rows.map((row, index) => Array.isArray(row)
             ? <div className="row" style={{ alignItems: 'start' }} key={index}>{row.map(renderField)}</div>
             : renderField(row))}
+          {galleryField && (
+            <div className="field">
+              <label>{galleryField.label}</label>
+              <div className="gallery-edit">
+                {gallery.map((item, index) => (
+                  <div className="gallery-edit__item" key={`${item.mediaId}-${index}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={thumb(item.url)} alt="" />
+                    <div className="field">
+                      <label htmlFor={`cap-${index}`}>Chú thích ảnh {index + 1}</label>
+                      <textarea id={`cap-${index}`} rows={2} maxLength={500} value={item.caption}
+                        onChange={(e) => setGallery(gallery.map((g, i) => (i === index ? { ...g, caption: e.target.value } : g)))} />
+                    </div>
+                    <span className="row" style={{ gap: 6 }}>
+                      <button type="button" className="btn sm" disabled={index === 0}
+                        onClick={() => { const n = [...gallery]; [n[index - 1], n[index]] = [n[index], n[index - 1]]; setGallery(n); }}>↑</button>
+                      <button type="button" className="btn sm" disabled={index === gallery.length - 1}
+                        onClick={() => { const n = [...gallery]; [n[index + 1], n[index]] = [n[index], n[index + 1]]; setGallery(n); }}>↓</button>
+                      <button type="button" className="btn sm danger" onClick={() => setGallery(gallery.filter((_, i) => i !== index))}>Xóa</button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <span className="row" style={{ marginTop: 8 }}>
+                <button type="button" className="btn sm" onClick={() => setGalleryPicker(true)}>+ Thêm ảnh</button>
+              </span>
+              {galleryField.hint && <span className="hint">{galleryField.hint}</span>}
+            </div>
+          )}
           {slugKey && <span className="hint">Slug riêng cho từng ngôn ngữ và có hiệu lực ngay khi nội dung đã xuất bản.</span>}
         </section>
 
         <aside className="stack" style={{ position: 'sticky', top: 16 }}>
           <section className="card pad stack">
             <h2>Hiển thị</h2>
-            {config.sharedFields.filter((f) => f.kind !== 'image').map((f) => (
+            {config.sharedFields.filter((f) => f.kind !== 'image' && f.kind !== 'gallery').map((f) => (
               <div className="field" key={f.key}>
                 <label htmlFor={`s-${f.key}`}>{f.label}</label>
                 {f.kind === 'status' ? (
@@ -285,6 +334,11 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
           )}
         </aside>
       </div>
+
+      {galleryPicker && galleryField && (
+        <MediaPickerModal onClose={() => setGalleryPicker(false)}
+          onPick={(item) => { setGallery([...gallery, { mediaId: item.id, url: item.secureUrl, caption: '' }]); setGalleryPicker(false); }} />
+      )}
 
       {picker && imageField && (
         <MediaPickerModal onClose={() => setPicker(false)} onPick={(item) => { setShare(imageField.key, { id: item.id, url: item.secureUrl }); setPicker(false); }} />

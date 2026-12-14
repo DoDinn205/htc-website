@@ -183,6 +183,6 @@ export type ProjectListItem = {
 
 export type ProjectDetail = ProjectListItem & {
   coverImage: { id: string; secureUrl: string; altText: string | null } | null;
-  milestones: { id: string; title: string; description: string | null; eventDate: string | null }[];
+  milestones: { id: string; title: string; description: string | null; eventDate: string | null; media?: { id: string; secureUrl: string } | null }[];
   images: { id: string; caption: string | null; media: { id: string; secureUrl: string; altText: string | null } }[];
 };

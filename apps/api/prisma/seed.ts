@@ -63,7 +63,23 @@ const SECTION_TEMPLATES: {
                     maxItems: 6,
                     itemFields: [
                         { key: 'title', label: 'Tiêu đề', type: 'text', required: true },
-                        { key: 'description', label: 'Mô tả', type: 'textarea' },
+                        { key: 'description', label: 'Mô tả (HTML)', type: 'richtext' },
+                        {
+                            key: 'display',
+                            label: 'Cách hiển thị',
+                            type: 'select',
+                            options: ['full', 'compact'],
+                        },
+                        {
+                            key: 'items',
+                            label: 'Mục nhỏ bên trong',
+                            type: 'list',
+                            maxItems: 12,
+                            itemFields: [
+                                { key: 'title', label: 'Tiêu đề', type: 'text', required: true },
+                                { key: 'description', label: 'Mô tả (HTML)', type: 'richtext' },
+                            ],
+                        },
                     ],
                 },
             ],
@@ -143,7 +159,13 @@ async function seedSectionTemplates() {
     for (const template of SECTION_TEMPLATES) {
         await prisma.sectionTemplate.upsert({
             where: { name: template.name },
-            update: { description: template.description },
+            // about-intro được mở rộng cấu trúc nên cập nhật cả schema; các mẫu khác giữ nguyên tùy chỉnh
+            update: template.name === 'about-intro'
+                ? {
+                    description: template.description,
+                    schema: { version: 1, fields: template.fields } as unknown as Prisma.InputJsonValue,
+                }
+                : { description: template.description },
             create: {
                 name: template.name,
                 description: template.description,

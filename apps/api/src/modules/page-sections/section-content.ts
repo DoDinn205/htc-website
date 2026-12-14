@@ -18,7 +18,7 @@ export type SectionField = {
     type: SectionFieldType;
     required?: boolean;
     options?: string[];
-    /** Only for type "list": fields of each repeated item (one level deep, no nested lists). */
+    /** Only for type "list": fields of each repeated item (a list inside an item is allowed, up to two levels). */
     itemFields?: SectionField[];
     /** Only for type "list": maximum number of items (default 20). */
     maxItems?: number;

@@ -47,7 +47,7 @@ export type ProjectDetail = {
   stage: 'ONGOING' | 'COMPLETED';
   cover: { url: string; alt: string | null; width: number | null; height: number | null } | null;
   gallery: { id: string; caption: string | null; url: string; alt: string | null; width: number | null; height: number | null }[];
-  milestones: { id: string; title: string; description: string | null; eventDate: string | null }[];
+  milestones: { id: string; title: string; description: string | null; eventDate: string | null; image?: { url: string; alt: string | null; width: number | null; height: number | null } | null }[];
   alternates: { locale: Locale; slug: string }[];
 };
 

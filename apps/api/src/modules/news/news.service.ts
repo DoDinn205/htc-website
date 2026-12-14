@@ -37,7 +37,11 @@ export class NewsService {
     async findOne(id: string) {
         const news = await this.prisma.news.findFirst({
             where: { id, deletedAt: null },
-            include: { translations: true, coverImage: { select: { id: true, secureUrl: true, altText: true } } },
+            include: {
+                translations: true,
+                coverImage: { select: { id: true, secureUrl: true, altText: true } },
+                images: { orderBy: { sortOrder: 'asc' }, include: { media: { select: { id: true, secureUrl: true, altText: true } } } },
+            },
         });
 
         if (!news) throw new NotFoundException('Không tìm thấy bài viết');
@@ -58,6 +62,7 @@ export class NewsService {
                         coverImageId: dto.coverImageId ?? null,
                         publishedAt: this.publishedAt(dto, null),
                         translations: { create: dto.translations.map((t) => this.data(t)) },
+                        images: { create: this.imageData(dto) },
                     },
                 });
                 await tx.auditLog.create({ data: { userId, action: 'CREATE', entityType: 'NEWS', entityId: news.id, ipAddress } });
@@ -86,6 +91,11 @@ export class NewsService {
                         publishedAt: this.publishedAt({ ...dto, status: dto.status ?? existing.status }, existing.publishedAt),
                     },
                 });
+
+                if (dto.images !== undefined) {
+                    await tx.newsImage.deleteMany({ where: { newsId: id } });
+                    await tx.newsImage.createMany({ data: this.imageData(dto).map((i) => ({ ...i, newsId: id })) });
+                }
 
                 for (const t of dto.translations) {
                     const data = this.data(t);
@@ -143,11 +153,20 @@ export class NewsService {
         if (!locales.includes('vi')) throw new BadRequestException('Bài viết phải có bản dịch tiếng Việt');
     }
 
+    private imageData(dto: SaveNewsDto) {
+        return (dto.images ?? []).map((image, index) => ({
+            mediaId: image.mediaId,
+            caption: image.caption?.trim() || null,
+            sortOrder: (index + 1) * 10,
+        }));
+    }
+
     private async assertCover(dto: SaveNewsDto) {
-        if (!dto.coverImageId) return;
+        const ids = [...new Set([...(dto.images ?? []).map((i) => i.mediaId), ...(dto.coverImageId ? [dto.coverImageId] : [])])];
+        if (!ids.length) return;
 
-        const found = await this.prisma.media.count({ where: { id: dto.coverImageId, deletedAt: null } });
+        const found = await this.prisma.media.count({ where: { id: { in: ids }, deletedAt: null } });
 
-        if (!found) throw new BadRequestException('Ảnh bìa không tồn tại trong thư viện media');
+        if (found !== ids.length) throw new BadRequestException('Có ảnh không tồn tại trong thư viện media');
     }
 }

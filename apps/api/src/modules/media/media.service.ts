@@ -166,18 +166,37 @@ export class MediaService {
             FROM page_section_translations
             WHERE position(${media.secureUrl} in content::text) > 0`;
 
+        // Ảnh chèn trực tiếp trong nội dung HTML (dự án, dịch vụ, tin tức, tuyển dụng)
+        const [{ count: inlineCount }] = await this.prisma.$queryRaw<{ count: bigint }[]>`
+            SELECT (
+                (SELECT COUNT(*) FROM project_translations WHERE position(${media.secureUrl} in COALESCE(description, '')) > 0) +
+                (SELECT COUNT(*) FROM service_translations WHERE position(${media.secureUrl} in COALESCE(description, '')) > 0) +
+                (SELECT COUNT(*) FROM news_translations WHERE position(${media.secureUrl} in content) > 0) +
+                (SELECT COUNT(*) FROM job_post_translations WHERE position(${media.secureUrl} in COALESCE(description, '')) > 0)
+            )::bigint AS count`;
+
         const relations = await this.prisma.media.findUnique({
             where: { id },
             select: {
-                _count: { select: { projectCovers: true, projectImages: true, newsCovers: true } },
+                _count: {
+                    select: {
+                        projectCovers: true, projectImages: true, newsCovers: true,
+                        milestoneImages: true, serviceCovers: true, serviceImages: true, newsImages: true,
+                    },
+                },
             },
         });
 
         const used =
             Number(count) +
+            Number(inlineCount) +
             (relations?._count.projectCovers ?? 0) +
             (relations?._count.projectImages ?? 0) +
-            (relations?._count.newsCovers ?? 0);
+            (relations?._count.newsCovers ?? 0) +
+            (relations?._count.milestoneImages ?? 0) +
+            (relations?._count.serviceCovers ?? 0) +
+            (relations?._count.serviceImages ?? 0) +
+            (relations?._count.newsImages ?? 0);
 
         if (used > 0) {
             throw new ConflictException(
