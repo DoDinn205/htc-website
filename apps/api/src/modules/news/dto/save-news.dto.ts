@@ -31,9 +31,10 @@ export class SaveNewsDto {
     @IsOptional() @IsIn(['DRAFT', 'PUBLISHED', 'ARCHIVED'])
     status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
-    // Nhóm tin: COMPANY (tin công ty), PROJECT (tin công trình), MARKET (tin thị trường)
-    @IsOptional() @IsIn(['COMPANY', 'PROJECT', 'MARKET'], { message: 'Nhóm tin không hợp lệ' })
-    topic?: 'COMPANY' | 'PROJECT' | 'MARKET';
+    // Mục tin (chọn một hoặc nhiều): COMPANY (tin công ty), PROJECT (tin công trình), MARKET (tin thị trường)
+    @IsOptional() @IsArray() @ArrayMinSize(1, { message: 'Chọn ít nhất một mục tin' }) @ArrayMaxSize(3)
+    @IsIn(['COMPANY', 'PROJECT', 'MARKET'], { each: true, message: 'Mục tin không hợp lệ' })
+    topics?: ('COMPANY' | 'PROJECT' | 'MARKET')[];
 
     // null: bỏ ảnh bìa
     @IsOptional() @IsUUID()

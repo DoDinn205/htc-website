@@ -106,3 +106,7 @@ table.list tr:last-child td { border-bottom: 0; }
 .gallery-edit__item { display: grid; grid-template-columns: 96px 1fr auto; gap: 12px; align-items: start; padding: 10px; border: 1px solid var(--border, #d7dbe2); border-radius: 8px; }
 .gallery-edit__item img { width: 96px; height: 72px; object-fit: cover; border-radius: 6px; }
 @media (max-width: 600px) { .gallery-edit__item { grid-template-columns: 72px 1fr; } .gallery-edit__item > :last-child { grid-column: 1 / -1; } }
+
+.checks { display: grid; gap: 6px; }
+.checks .check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
+.checks .check input { width: auto; }

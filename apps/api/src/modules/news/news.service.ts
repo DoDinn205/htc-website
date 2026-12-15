@@ -58,7 +58,7 @@ export class NewsService {
                 const news = await tx.news.create({
                     data: {
                         status: dto.status ?? 'DRAFT',
-                        topic: dto.topic ?? 'COMPANY',
+                        topics: this.topics(dto),
                         coverImageId: dto.coverImageId ?? null,
                         publishedAt: this.publishedAt(dto, null),
                         translations: { create: dto.translations.map((t) => this.data(t)) },
@@ -86,7 +86,7 @@ export class NewsService {
                     where: { id },
                     data: {
                         ...(dto.status ? { status: dto.status } : {}),
-                        ...(dto.topic ? { topic: dto.topic } : {}),
+                        ...(dto.topics ? { topics: this.topics(dto) } : {}),
                         ...(dto.coverImageId !== undefined ? { coverImageId: dto.coverImageId } : {}),
                         publishedAt: this.publishedAt({ ...dto, status: dto.status ?? existing.status }, existing.publishedAt),
                     },
@@ -151,6 +151,12 @@ export class NewsService {
 
         if (new Set(locales).size !== locales.length) throw new BadRequestException('Mỗi ngôn ngữ chỉ được có một bản dịch');
         if (!locales.includes('vi')) throw new BadRequestException('Bài viết phải có bản dịch tiếng Việt');
+    }
+
+    private topics(dto: SaveNewsDto) {
+        const list = [...new Set(dto.topics ?? [])];
+
+        return list.length ? list : ['COMPANY' as const];
     }
 
     private imageData(dto: SaveNewsDto) {

@@ -72,7 +72,7 @@ export class PublicContentService {
         const locale = query.locale ?? 'vi';
         const where = {
             deletedAt: null, status: 'PUBLISHED' as const, publishedAt: { lte: new Date() },
-            ...(query.topic ? { topic: query.topic } : {}),
+            ...(query.topic ? { topics: { has: query.topic } } : {}),
             translations: { some: { locale } },
         };
 
@@ -81,7 +81,7 @@ export class PublicContentService {
                 where, orderBy: { publishedAt: 'desc' },
                 skip: (query.page - 1) * query.limit, take: query.limit,
                 select: {
-                    id: true, publishedAt: true, topic: true,
+                    id: true, publishedAt: true, topics: true,
                     coverImage: { select: { secureUrl: true, altText: true } },
                     translations: { where: { locale }, select: { slug: true, title: true, excerpt: true } },
                 },
@@ -93,7 +93,7 @@ export class PublicContentService {
             locale,
             items: items.map((n) => ({
                 id: n.id, slug: n.translations[0].slug, title: n.translations[0].title, excerpt: n.translations[0].excerpt,
-                topic: n.topic, publishedAt: n.publishedAt, cover: n.coverImage ? { url: n.coverImage.secureUrl, alt: n.coverImage.altText } : null,
+                topics: n.topics, publishedAt: n.publishedAt, cover: n.coverImage ? { url: n.coverImage.secureUrl, alt: n.coverImage.altText } : null,
             })),
             pagination: paginate(total, query.page, query.limit),
         };
@@ -104,7 +104,7 @@ export class PublicContentService {
 
         const match = await this.prisma.newsTranslation.findFirst({
             where: { locale, slug, news: { deletedAt: null, status: 'PUBLISHED', publishedAt: { lte: new Date() } } },
-            select: { news: { select: { id: true, publishedAt: true, topic: true, coverImage: { select: { secureUrl: true, altText: true } }, images: { orderBy: { sortOrder: 'asc' }, select: { id: true, caption: true, media: { select: { secureUrl: true, altText: true, width: true, height: true } } } }, translations: true } } },
+            select: { news: { select: { id: true, publishedAt: true, topics: true, coverImage: { select: { secureUrl: true, altText: true } }, images: { orderBy: { sortOrder: 'asc' }, select: { id: true, caption: true, media: { select: { secureUrl: true, altText: true, width: true, height: true } } } }, translations: true } } },
         });
 
         if (!match) throw new NotFoundException('Không tìm thấy bài viết');
@@ -114,7 +114,7 @@ export class PublicContentService {
 
         return {
             id: news.id, locale, slug: t.slug, title: t.title, excerpt: t.excerpt, content: t.content,
-            metaTitle: t.metaTitle, metaDescription: t.metaDescription, topic: news.topic, publishedAt: news.publishedAt,
+            metaTitle: t.metaTitle, metaDescription: t.metaDescription, topics: news.topics, publishedAt: news.publishedAt,
             cover: news.coverImage ? { url: news.coverImage.secureUrl, alt: news.coverImage.altText } : null,
             gallery: news.images.map((i) => ({ id: i.id, caption: i.caption, url: i.media.secureUrl, alt: i.media.altText, width: i.media.width, height: i.media.height })),
             alternates: news.translations.map((item) => ({ locale: item.locale, slug: item.slug })),
