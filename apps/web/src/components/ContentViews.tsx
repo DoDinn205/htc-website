@@ -128,7 +128,7 @@ export function NewsListView({ list, locale, topic }: { list: NewsList | null; l
                     ) : <div className="project-card__image project-card__image--empty" aria-hidden />}
                     <div className="project-card__body">
                       <span className="project-card__meta">
-                        <span className={`topic-tag topic-tag--${topicFromApi(article.topic)}`}>{topics[topicFromApi(article.topic)]}</span>
+                        {article.topics.map((t) => <span key={t} className={`topic-tag topic-tag--${topicFromApi(t)}`}>{topics[topicFromApi(t)]}</span>)}
                         <time dateTime={article.publishedAt ?? undefined}>{formatDate(article.publishedAt, locale)}</time>
                       </span>
                       <h3>{article.title}</h3>
@@ -174,7 +174,9 @@ export function NewsDetailView({ article, locale }: { article: NewsDetail; local
           <Link className="back-link" href={`/${locale}/${sectionBase.news[locale]}`}>{ui.newsBack}</Link>
           <h1 className="page-title">{article.title}</h1>
           <p className="article__meta">
-            <Link className={`topic-tag topic-tag--${topicFromApi(article.topic)}`} href={`/${locale}/${sectionBase.news[locale]}?${new URLSearchParams({ topic: topicFromApi(article.topic) })}`}>{topicUi[locale][topicFromApi(article.topic)]}</Link>
+            {article.topics.map((t) => (
+              <Link key={t} className={`topic-tag topic-tag--${topicFromApi(t)}`} href={`/${locale}/${sectionBase.news[locale]}?${new URLSearchParams({ topic: topicFromApi(t) })}`}>{topicUi[locale][topicFromApi(t)]}</Link>
+            ))}
             <time dateTime={article.publishedAt ?? undefined}>{formatDate(article.publishedAt, locale)}</time>
           </p>
           {article.cover ? (

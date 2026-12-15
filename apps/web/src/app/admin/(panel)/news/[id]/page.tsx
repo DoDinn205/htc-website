@@ -17,7 +17,7 @@ const config: EditorConfig = {
   sharedFields: [
     { key: 'status', label: 'Trạng thái', kind: 'status' },
     {
-      key: 'topic', label: 'Nhóm tin', kind: 'select', defaultValue: 'COMPANY',
+      key: 'topics', label: 'Mục tin (chọn một hoặc nhiều)', kind: 'multiselect', defaultValue: 'COMPANY',
       options: [{ value: 'COMPANY', label: 'Tin công ty' }, { value: 'PROJECT', label: 'Tin công trình' }, { value: 'MARKET', label: 'Tin thị trường' }],
     },
     { key: 'publishedAt', label: 'Ngày đăng', kind: 'datetime', hint: 'Bỏ trống: lấy lúc xuất bản. Đặt ngày tương lai để hẹn giờ hiển thị.' },

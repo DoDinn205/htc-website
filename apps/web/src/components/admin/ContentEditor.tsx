@@ -25,7 +25,7 @@ export type LocaleField = {
 export type SharedField = {
   key: string; // khóa trong dữ liệu trả về; ảnh dùng `coverImage` và gửi lên `coverImageId`
   label: string;
-  kind: 'status' | 'number' | 'datetime' | 'date' | 'select' | 'image' | 'gallery';
+  kind: 'status' | 'number' | 'datetime' | 'date' | 'select' | 'multiselect' | 'image' | 'gallery';
   hint?: string;
   /** Danh sách lựa chọn cho kind 'select' */
   options?: { value: string; label: string }[];
@@ -78,6 +78,7 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
   const [shared, setShared] = useState<Shared>(() => ({
     status: 'DRAFT',
     ...Object.fromEntries(config.sharedFields.filter((f) => f.kind === 'select').map((f) => [f.key, f.defaultValue ?? f.options?.[0]?.value ?? ''])),
+    ...Object.fromEntries(config.sharedFields.filter((f) => f.kind === 'multiselect').map((f) => [f.key, f.defaultValue ? [f.defaultValue] : []])),
   }));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -102,6 +103,8 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
         else if (f.kind === 'gallery') {
           const list = (data[f.key] as { mediaId: string; caption: string | null; media: { secureUrl: string } }[] | undefined) ?? [];
           next[f.key] = list.map((i) => ({ mediaId: i.mediaId, url: i.media.secureUrl, caption: i.caption ?? '' }));
+        } else if (f.kind === 'multiselect') {
+          next[f.key] = Array.isArray(data[f.key]) ? data[f.key] : [];
         } else if (f.kind === 'image') {
           const cover = data[f.key] as { id: string; secureUrl: string } | null;
           next[f.key] = cover ? { id: cover.id, url: cover.secureUrl } : null;
@@ -299,6 +302,20 @@ export function ContentEditor({ config }: { config: EditorConfig }) {
                     <option value="PUBLISHED">Đã xuất bản</option>
                     <option value="ARCHIVED">Lưu trữ</option>
                   </select>
+                ) : f.kind === 'multiselect' ? (
+                  <div className="checks" role="group" aria-label={f.label}>
+                    {f.options?.map((o) => {
+                      const current = (shared[f.key] as string[] | undefined) ?? [];
+                      return (
+                        <label key={o.value} className="check">
+                          <input type="checkbox" checked={current.includes(o.value)}
+                            onChange={(e) => setShare(f.key, e.target.checked ? [...current, o.value] : current.filter((v) => v !== o.value))} />
+                          {o.label}
+                        </label>
+                      );
+                    })}
+                    {((shared[f.key] as string[] | undefined) ?? []).length === 0 && <span className="hint" style={{ color: '#b3261e' }}>Chọn ít nhất một mục (nếu để trống sẽ lưu là Tin công ty).</span>}
+                  </div>
                 ) : f.kind === 'select' ? (
                   <select id={`s-${f.key}`} value={String(shared[f.key] ?? '')} onChange={(e) => setShare(f.key, e.target.value)}>
                     {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

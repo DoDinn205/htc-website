@@ -47,13 +47,13 @@ export const topicUi: Record<Locale, Record<TopicKey, string>> = {
 };
 
 export type NewsSummary = {
-  id: string; slug: string; title: string; excerpt: string | null; publishedAt: string | null; topic: 'COMPANY' | 'PROJECT' | 'MARKET';
+  id: string; slug: string; title: string; excerpt: string | null; publishedAt: string | null; topics: ('COMPANY' | 'PROJECT' | 'MARKET')[];
   cover: { url: string; alt: string | null } | null;
 };
 export type NewsList = { locale: Locale; items: NewsSummary[]; pagination: { page: number; limit: number; total: number; totalPages: number } };
 export type NewsDetail = {
   id: string; locale: Locale; slug: string; title: string; excerpt: string | null; content: string;
-  metaTitle: string | null; metaDescription: string | null; publishedAt: string | null; topic: 'COMPANY' | 'PROJECT' | 'MARKET';
+  metaTitle: string | null; metaDescription: string | null; publishedAt: string | null; topics: ('COMPANY' | 'PROJECT' | 'MARKET')[];
   cover: { url: string; alt: string | null } | null; gallery?: GalleryImage[]; alternates: { locale: Locale; slug: string }[];
 };
 
