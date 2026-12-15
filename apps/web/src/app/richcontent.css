@@ -47,3 +47,24 @@
 }
 .prose figcaption, .richtext figcaption, .captioned-gallery figcaption { text-align: justify; text-align-last: center; }
 .prose th, .richtext th { text-align: left; }
+
+/* Ảnh trong bài viết: nằm giữa khung nội dung, không tràn, chú thích căn đều bên dưới */
+.prose img, .richtext img, .article img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 24px auto;
+}
+.prose figure, .richtext figure, .article figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 28px auto;
+  max-width: 100%;
+}
+.prose figure img, .richtext figure img, .article figure img { margin: 0 auto; }
+.prose figcaption, .richtext figcaption, .article figcaption { align-self: stretch; margin-top: 10px; text-align: justify; text-align-last: center; }
+.captioned-gallery figure { display: flex; flex-direction: column; align-items: center; }
+.captioned-gallery img { margin: 0 auto; }
+.captioned-gallery figcaption { align-self: stretch; text-align: justify; text-align-last: center; }
+.prose p > img:only-child { margin-left: auto; margin-right: auto; }
